@@ -1,0 +1,238 @@
+@import 'tailwindcss';
+
+/* Design tokens. Light by default; dark via OS preference or explicit data-theme. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f4;
+  --border: #dfe3e9;
+  --text: #121821;
+  --muted: #5f6b7d;
+  --accent: #0b8f6a;
+  --accent-fg: #ffffff;
+  --accent-soft: #dff5ed;
+  --safe: #0b8f6a;
+  --safe-soft: #dff5ed;
+  --advanced: #1f6fd1;
+  --advanced-soft: #e1edfb;
+  --expert: #b36a00;
+  --expert-soft: #fbeccf;
+  --danger: #cf2f3d;
+  --danger-soft: #fbe2e4;
+  --unknown: #5f6b7d;
+  --unknown-soft: #e8ebef;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0e1116;
+    --surface: #161a21;
+    --surface-2: #1d222b;
+    --border: #272d38;
+    --text: #e6e9ef;
+    --muted: #8b95a7;
+    --accent: #34d399;
+    --accent-fg: #06251b;
+    --accent-soft: #12332a;
+    --safe: #34d399;
+    --safe-soft: #12332a;
+    --advanced: #6aa8ff;
+    --advanced-soft: #172a45;
+    --expert: #f2b44d;
+    --expert-soft: #3a2b0e;
+    --danger: #ff6b78;
+    --danger-soft: #401a1f;
+    --unknown: #8b95a7;
+    --unknown-soft: #232934;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #0e1116;
+  --surface: #161a21;
+  --surface-2: #1d222b;
+  --border: #272d38;
+  --text: #e6e9ef;
+  --muted: #8b95a7;
+  --accent: #34d399;
+  --accent-fg: #06251b;
+  --accent-soft: #12332a;
+  --safe: #34d399;
+  --safe-soft: #12332a;
+  --advanced: #6aa8ff;
+  --advanced-soft: #172a45;
+  --expert: #f2b44d;
+  --expert-soft: #3a2b0e;
+  --danger: #ff6b78;
+  --danger-soft: #401a1f;
+  --unknown: #8b95a7;
+  --unknown-soft: #232934;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-safe: var(--safe);
+  --color-safe-soft: var(--safe-soft);
+  --color-advanced: var(--advanced);
+  --color-advanced-soft: var(--advanced-soft);
+  --color-expert: var(--expert);
+  --color-expert-soft: var(--expert-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-unknown: var(--unknown);
+  --color-unknown-soft: var(--unknown-soft);
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+input,
+textarea,
+.selectable {
+  user-select: text;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Small shared building blocks (kept as classes so components stay readable). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger);
+  filter: brightness(1.08);
+}
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  min-width: 0;
+}
+.input::placeholder {
+  color: var(--muted);
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Hidden form controls must stay inside their own label, otherwise focusing them scrolls the whole window. */
+input.sr-only {
+  pointer-events: none;
+}
+
+select,
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a919c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  color: var(--text);
+  cursor: pointer;
+}
+select:focus-visible,
+select.input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

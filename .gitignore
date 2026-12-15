@@ -1,0 +1,9 @@
+target/
+node_modules/
+ui/dist/
+helper/build/
+src-tauri/gen/
+
+*.zip
+.DS_Store
+notes.md

@@ -1,0 +1,20 @@
+[package]
+name = "toolkit-core"
+version = "0.1.0"
+edition = "2021"
+description = "ADB Toolkit core: adb runner, devices, wifi pairing, packages, UAD lists, icons, backups, config"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+mdns-sd = "0.22.1"
+rand = "0.9"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["process", "time", "io-util", "sync", "rt", "macros", "fs", "net"] }
+ureq = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros"] }

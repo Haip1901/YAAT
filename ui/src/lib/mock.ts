@@ -1,0 +1,174 @@
+// Browser-only fake backend so the UI can be developed/screenshotted without a phone.
+// Only reachable through a dynamic import guarded by import.meta.env.DEV.
+import type { AppInfo, BackupMeta, Config, Device, Safety, Suspect, WifiEvent } from './types';
+
+type Cb = (p: any) => void;
+const bus = new Map<string, Set<Cb>>();
+export function mockListen<T>(event: string, cb: (p: T) => void): Promise<() => void> {
+  if (!bus.has(event)) bus.set(event, new Set());
+  bus.get(event)!.add(cb);
+  return Promise.resolve(() => bus.get(event)!.delete(cb));
+}
+const emit = (event: string, payload: unknown) => bus.get(event)?.forEach((cb) => cb(payload));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const devices: Device[] = [
+  { serial: 'R58M12345', state: 'device', model: 'RMX1925', product: 'RMX1925EEA', transport: 'usb' },
+  { serial: '192.168.1.20:5555', state: 'device', model: 'Pixel_7', product: 'panther', transport: 'wifi' },
+];
+
+const KNOWN: [string, string, Safety, 'user' | 'system', string][] = [
+  ['com.facebook.katana', 'Facebook', 'advanced', 'user', 'Facebook app. Safe to remove if you do not use it.'],
+  ['com.google.android.youtube', 'YouTube', 'advanced', 'system', 'Google YouTube app.'],
+  ['com.google.android.gms', 'Google Play services', 'danger', 'system', 'Core Google services. Removing breaks most apps.'],
+  ['com.android.vending', 'Google Play Store', 'expert', 'system', 'App store.'],
+  ['com.android.chrome', 'Chrome', 'advanced', 'system', 'Google Chrome browser.'],
+  ['com.miui.analytics', 'Analytics', 'safe', 'system', 'Xiaomi analytics. Safe to remove.'],
+  ['com.heytap.market', 'App Market', 'safe', 'system', 'Oppo app market.'],
+  ['com.coloros.weather.service', 'Weather Service', 'safe', 'system', 'ColorOS weather service.'],
+  ['com.android.systemui', 'System UI', 'danger', 'system', 'The Android user interface. Do not remove.'],
+  ['com.android.settings', 'Settings', 'danger', 'system', 'Android settings.'],
+  ['org.telegram.messenger', 'Telegram', 'safe', 'user', ''],
+  ['com.spotify.music', 'Spotify', 'safe', 'user', ''],
+  ['com.netflix.mediaclient', 'Netflix', 'safe', 'user', ''],
+  ['com.google.android.apps.maps', 'Maps', 'advanced', 'system', 'Google Maps.'],
+  ['com.android.bluetooth', 'Bluetooth', 'expert', 'system', 'Bluetooth stack.'],
+];
+
+function makeApps(): AppInfo[] {
+  const out: AppInfo[] = KNOWN.map(([p, , s, kind, d], i) => ({
+    package: p, kind, state: i === 6 ? 'uninstalled' : i === 7 ? 'disabled' : 'enabled', versionCode: 100 + i,
+    label: null, hasIcon: false, safety: s, uadList: kind === 'system' ? 'Oem' : 'Misc', description: d || null,
+    dependencies: i === 1 ? ['com.google.android.gsf'] : [], neededBy: i === 2 ? ['com.google.android.youtube', 'com.android.vending'] : [],
+  }));
+  const words = ['camera', 'gallery', 'clock', 'notes', 'music', 'video', 'cloud', 'theme', 'wallet', 'health', 'game', 'store'];
+  for (let i = 0; i < 420; i++) {
+    const w = words[i % words.length];
+    const safety = (['safe', 'advanced', 'expert', 'danger', 'unknown'] as Safety[])[i % 5];
+    out.push({
+      package: `com.vendor.${w}${i}`, kind: i % 4 === 0 ? 'user' : 'system', state: i % 17 === 0 ? 'disabled' : i % 23 === 0 ? 'uninstalled' : 'enabled',
+      versionCode: i, label: null, hasIcon: false, safety, uadList: safety === 'unknown' ? null : 'Oem',
+      description: safety === 'unknown' ? null : `Vendor ${w} component #${i}.`, dependencies: [], neededBy: [],
+    });
+  }
+  return out;
+}
+
+let apps = makeApps();
+let config: Config = { adbPath: null, userId: 0, theme: 'system', autoUpdateLists: true, autoBackupBeforeChange: true, tcpipPort: 5555, lastSerial: null, fetchIcons: true, adbServerPort: 5038, autoPlatformTools: true, autoScrcpy: true, autoWifiReconnect: true, wifiKnown: [], language: 'auto', accent: '', monet: false };
+let backups: BackupMeta[] = [
+  { id: '1', name: 'Trước khi debloat', createdAt: 1765300000, serial: 'R58M12345', model: 'RMX1925', userId: 0, total: 435, removed: 0, disabled: 2, auto: false },
+];
+
+let suspects: Suspect[] = [
+  { package: 'com.qwxz.k8s2', name: 'Chrome', level: 'high', score: 168, state: 'enabled', versionName: '1.0', targetSdk: 19, installer: null, hasLauncher: false, inDb: false, hasIcon: false,
+    reasons: [{ text: 'Tự bật cửa sổ từ nền 9 lần trong nhật ký', points: 40 }, { text: 'Tên giống “chrome” nhưng gói không phải của app thật', points: 35 }, { text: 'targetSdk 19 (Android 5 trở xuống), cố tình né giới hạn mới', points: 30 }, { text: 'Không có icon trên màn hình chính', points: 25 }, { text: 'Được phép vẽ đè lên app khác', points: 20 }, { text: 'Tên gói trông như chuỗi ngẫu nhiên', points: 10 }, { text: 'Cài ngoài cửa hàng ứng dụng', points: 10 }] },
+  { package: 'com.wifi.booster.pro9', name: 'Wifi Booster', level: 'high', score: 95, state: 'enabled', versionName: '1.2', targetSdk: 22, installer: null, hasLauncher: true, inDb: false, hasIcon: false,
+    reasons: [{ text: 'Tự bật cửa sổ từ nền 4 lần trong nhật ký', points: 25 }, { text: 'targetSdk 22 (Android 5 trở xuống), cố tình né giới hạn mới', points: 30 }, { text: 'Được phép vẽ đè lên app khác', points: 20 }, { text: 'Chứa thành phần SDK quảng cáo', points: 10 }, { text: 'Cài ngoài cửa hàng ứng dụng', points: 10 }] },
+  { package: 'com.known.toxic', name: 'Super Cleaner', level: 'high', score: 100, state: 'enabled', versionName: '3.0', targetSdk: 28, installer: 'com.android.vending', hasLauncher: true, inDb: true, hasIcon: false,
+    reasons: [{ text: 'Có trong database Hai Ads DB của bạn', points: 100 }] },
+  { package: 'com.system.update.svc', name: 'System Update', level: 'medium', score: 58, state: 'enabled', versionName: '1.0', targetSdk: 24, installer: null, hasLauncher: false, inDb: false, hasIcon: false,
+    reasons: [{ text: 'Tên giống “system update” nhưng gói không phải của app thật', points: 35 }, { text: 'Không có icon trên màn hình chính', points: 25 }] },
+  { package: 'com.old.flashlight', name: 'Flashlight', level: 'low', score: 33, state: 'enabled', versionName: '2.1', targetSdk: 25, installer: 'com.android.vending', hasLauncher: true, inDb: false, hasIcon: false,
+    reasons: [{ text: 'targetSdk 25 rất cũ', points: 20 }, { text: 'Chứa thành phần SDK quảng cáo', points: 10 }, { text: 'Xin quyền vẽ đè lên app khác', points: 3 }] },
+];
+let dbCount = 3;
+let allow: string[] = ['com.mycorp.'];
+const dbi = () => ({ name: 'Hai Ads DB', path: 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\hai-ads.json', count: dbCount, allow });
+let fwOk = false;
+let scrcpyOpts: any = { shortSide: 0, codec: 'h264', bitrateMbps: 16, maxFps: 60, rotation: 'auto', renderer: 'auto', audio: true, audioSource: 'output', audioDup: 'off', hwdec: 'auto', audioCodec: 'opus', audioBufferMs: 0, videoBufferMs: 0, stayAwake: true, screenOff: false, alwaysOnTop: false, fullscreen: false, borderless: false, showTouches: false, viewOnly: false, record: false, recordDir: '', extra: '' };
+const scrcpyRunning = new Set<string>();
+let monitorEvents = 0;
+
+export async function mockInvoke(cmd: string, args: Record<string, any> = {}): Promise<unknown> {
+  await sleep(60);
+  switch (cmd) {
+    case 'ads_scan': await sleep(900); return { suspects, scanned: 87, popupEvents: 412 + monitorEvents, warnings: [], dbName: 'Hai Ads DB', dbCount };
+    case 'ads_apply': {
+      const set = new Set<string>(args.packages);
+      if (args.action === 'remove') { suspects = suspects.filter((s) => !set.has(s.package)); dbCount += set.size; }
+      else suspects = suspects.map((s) => (set.has(s.package) ? { ...s, state: args.action === 'disable' ? 'disabled' : 'enabled' } : s));
+      return [...set].map((p) => ({ package: p, ok: true, message: 'Success' }));
+    }
+    case 'ads_ignore': suspects = suspects.filter((s) => s.package !== args.package); return dbi();
+    case 'ads_allow_add': if (!allow.includes(args.entry)) allow = [...allow, args.entry]; return dbi();
+    case 'ads_allow_remove': allow = allow.filter((a) => a !== args.entry); return dbi();
+    case 'ads_db_info': return dbi();
+    case 'ads_db_add': dbCount++; return dbi();
+    case 'ads_monitor_start': emit('ads:monitor', { running: true, events: monitorEvents, packages: 0 }); return null;
+    case 'ads_monitor_stop': emit('ads:monitor', { running: false, events: monitorEvents, packages: 0 }); return null;
+    case 'wifi_diagnose': await sleep(900); return { adbVersion: 'Android Debug Bridge version 1.0.41', localIp: '192.168.1.10', mdnsCheck: 'mdns daemon version [Openscreen discovery 0.0.0]', connectServices: [], pairingServices: [], devices: ['192.168.1.37:5555 (offline)'], known: [['192.168.1.37:5555', false]], hints: ['Không thấy điện thoại nào phát mDNS. Kiểm tra: (1) Gỡ lỗi không dây đang bật trên điện thoại; (2) cùng mạng Wi-Fi; (3) tường lửa Windows cho phép app và adb; (4) router không bật cách ly thiết bị (AP isolation).', '192.168.1.37:5555 không trả lời. Máy đang ngủ, tắt Wi-Fi hoặc đã đổi IP. Nên đặt IP tĩnh cho điện thoại trong router.'] };
+    case 'wifi_scan_start': setTimeout(() => emit('wifi:pairing', [{ name: 'adb-RMX1925-x7Kq', ip: '192.168.1.37', port: 38123 }]), 900); return null;
+    case 'wifi_scan_stop': return null;
+    case 'wifi_pair_code': await sleep(800); return `${args.ip}:40111`;
+    case 'scrcpy_status': return { installed: true, source: 'managed', path: 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\scrcpy\\scrcpy.exe', version: '3.3.3', tag: 'v3.3.3', checkedAt: Math.floor(Date.now() / 1000) - 7200 };
+    case 'scrcpy_update': await sleep(1000); return { updated: false, installed: true, tag: 'v3.3.3', message: 'scrcpy đã là bản mới nhất' };
+    case 'scrcpy_get_options': return scrcpyOpts;
+    case 'scrcpy_set_options': scrcpyOpts = args.options; return null;
+    case 'scrcpy_preview': return `scrcpy --serial=${args.serial} --video-codec=${args.options.codec} --video-bit-rate=${args.options.bitrateMbps}M` + (args.options.shortSide ? ` --max-size=${Math.round(args.options.shortSide * 2.2)}` : '') + (args.options.audio ? '' : ' --no-audio');
+    case 'scrcpy_device_info': return { sdk: 36, model: 'POCO X6 Pro', width: 1220, height: 2712 };
+    case 'scrcpy_running': return [...scrcpyRunning];
+    case 'scrcpy_start': scrcpyRunning.add(args.serial); emit('scrcpy:state', { serial: args.serial, running: true, code: null }); setTimeout(() => emit('scrcpy:log', [args.serial, 'scrcpy 3.3.3 <https://github.com/Genymobile/scrcpy>']), 200); setTimeout(() => emit('scrcpy:log', [args.serial, 'INFO: Renderer: direct3d']), 400); return null;
+    case 'scrcpy_stop': scrcpyRunning.delete(args.serial); emit('scrcpy:state', { serial: args.serial, running: false, code: null }); return null;
+    case 'tools_status': return { managedPath: 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\platform-tools', installed: true, checkedAt: Math.floor(Date.now() / 1000) - 3600 };
+    case 'tools_update': await sleep(1200); return { updated: false, installed: true, message: 'platform-tools đã là bản mới nhất' };
+    case 'firewall_status': return { supported: true, ok: fwOk, programs: [] };
+    case 'firewall_fix': await sleep(1000); fwOk = true; return { supported: true, ok: true, programs: [] };
+    case 'adb_status': return { ok: true, path: 'C:\\platform-tools\\adb.exe', version: 'Android Debug Bridge version 1.0.41', error: null, helperAvailable: true, tooOld: false, serverPort: 5038 };
+    case 'list_devices': return devices;
+    case 'get_config': return config;
+    case 'set_config': config = args.config; return config;
+    case 'uad_info': return 5399;
+    case 'uad_update': return { updated: false, count: 5399 };
+    case 'list_apps': return apps;
+    case 'fetch_icons': {
+      const names = new Map(KNOWN.map(([p, n]) => [p, n]));
+      (async () => {
+        for (let i = 0; i < apps.length; i += 20) {
+          await sleep(150);
+          const batch = apps.slice(i, i + 20).map((a) => ({
+            package: a.package,
+            label: names.get(a.package) ?? a.package.split('.').pop()!.replace(/^./, (c) => c.toUpperCase()),
+            hasIcon: true,
+          }));
+          emit('icons:ready', batch);
+          emit('icons:progress', { done: i + batch.length, total: apps.length });
+        }
+        emit('icons:done', null);
+      })();
+      return apps.length;
+    }
+    case 'clear_icon_cache': return null;
+    case 'apply_action': {
+      const set = new Set<string>(args.packages);
+      const st = { uninstall: 'uninstalled', disable: 'disabled', enable: 'enabled', restore: 'enabled' }[args.action as string] as AppInfo['state'];
+      apps = apps.map((a) => (set.has(a.package) ? { ...a, state: st } : a));
+      emit('action:progress', { done: set.size, total: set.size });
+      return { results: [...set].map((p) => ({ package: p, ok: true, message: 'Success' })), backup: null };
+    }
+    case 'list_backups': return backups;
+    case 'create_backup': {
+      const b = { id: String(Date.now()), name: args.name || 'Backup thủ công', createdAt: Math.floor(Date.now() / 1000), serial: args.serial, model: 'RMX1925', userId: 0, total: apps.length, removed: apps.filter((a) => a.state === 'uninstalled').length, disabled: apps.filter((a) => a.state === 'disabled').length, auto: false };
+      backups = [b, ...backups];
+      return b;
+    }
+    case 'restore_backup': return { planned: 3, results: [], safetyBackup: null };
+    case 'delete_backup': backups = backups.filter((b) => b.id !== args.id); return null;
+    case 'rename_backup': return null;
+    case 'backups_dir': return 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\backups';
+    case 'wifi_qr_start': {
+      const s = { name: 'adbkit-demo1234', password: 'abcdEFGH12', payload: 'WIFI:T:ADB;S:adbkit-demo1234;P:abcdEFGH12;;' };
+      (async () => {
+        const ev = (e: WifiEvent) => emit('wifi:event', e);
+        ev({ stage: 'waiting', message: 'Mở Tuỳ chọn nhà phát triển → Gỡ lỗi không dây → Ghép nối bằng mã QR, rồi quét mã.', serial: null });
+      })();
+      return s;
+    }
+    case 'wifi_qr_cancel': return null;
+    case 'wifi_tcpip': return '192.168.1.20:5555';
+    case 'wifi_connect': return 'connected to ' + args.addr;
+    case 'wifi_pair_manual': return 'Successfully paired';
+    case 'wifi_disconnect': return null;
+    default: throw new Error('mock: lệnh chưa hỗ trợ ' + cmd);
+  }
+}
