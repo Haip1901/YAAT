@@ -1,0 +1,15 @@
+{
+  "name": "adb-toolkit",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "postinstall": "npm --prefix ui install",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "check": "npm --prefix ui run check"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
