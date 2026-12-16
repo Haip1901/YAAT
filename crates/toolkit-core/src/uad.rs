@@ -155,7 +155,7 @@ impl UadStore {
         let agent = ureq::AgentBuilder::new()
             .timeout(Duration::from_secs(30))
             .build();
-        let mut req = agent.get(LIST_URL).set("User-Agent", "adb-toolkit");
+        let mut req = agent.get(LIST_URL).set("User-Agent", "YAAT");
         // Only send the ETag if we also have a cached file to fall back on.
         if let (Some(etag), true) = (&meta.etag, self.file.exists()) {
             req = req.set("If-None-Match", etag);

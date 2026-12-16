@@ -46,6 +46,7 @@ export interface Config {
   adbServerPort: number;
   autoPlatformTools: boolean;
   autoScrcpy: boolean;
+  autoAppUpdate: boolean;
   autoWifiReconnect: boolean;
   wifiKnown: string[];
   language: 'auto' | 'vi' | 'en';
@@ -271,6 +272,10 @@ export interface FastbootInfo {
   userspace: boolean | null; maxDownload: string | null; batteryMv: string | null; hwRevision: string | null;
   vars: [string, string][];
 }
+export interface UpdateInfo {
+  current: string; latest: string | null; available: boolean; notes: string; pageUrl: string; assetUrl: string | null; assetName: string | null;
+}
+
 export interface SamsungAt {
   port: string; model: string | null; versions: [string, string][]; serial: string | null; imei: string | null; imei2: string | null; bit: string | null;
   uniqueNumber: string | null; mcc: string | null; mnc: string | null; usbMode: string | null; lock: string | null; raw: string;

@@ -9,6 +9,7 @@
   import AppIcon from '../lib/AppIcon.svelte';
   import VirtualList from '../lib/VirtualList.svelte';
   import Modal from '../lib/Modal.svelte';
+  import { PRESETS, matchesPreset, type Preset } from '../lib/presets';
 
   type Tab = 'all' | 'user' | 'system' | 'disabled' | 'removed';
   const TABS: { id: Tab; label: string }[] = [
@@ -86,6 +87,12 @@
     else r.sort((x, y) => SAFETY[x.safety].rank - SAFETY[y.safety].rank || byName(x, y));
     return r;
   });
+
+  // Per-brand "remove what you never use": installed apps from the preset, minus anything UAD rates Expert/Danger.
+  const presetApps = (p: Preset) =>
+    apps.filter((a) => a.state !== 'uninstalled' && a.safety !== 'expert' && a.safety !== 'danger' && matchesPreset(p, a.package));
+  const presetCounts = $derived(Object.fromEntries(PRESETS.map((p) => [p.id, presetApps(p).length])));
+  const runPreset = (p: Preset) => request('uninstall', presetApps(p));
 
   const detail = $derived(apps.find((a) => a.package === detailPkg) ?? null);
   const selApps = $derived(apps.filter((a) => selected.has(a.package)));
@@ -264,6 +271,16 @@
             </button>
           {/each}
         </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 px-5 pb-3 text-[13px]">
+        <span class="text-muted">{tr('Gỡ rác nhanh:')}</span>
+        {#each PRESETS as p (p.id)}
+          <button class="btn !py-1" disabled={!presetCounts[p.id] || !!running} title={p.desc} onclick={() => runPreset(p)}>
+            {p.label} <span class="opacity-70">{presetCounts[p.id]}</span>
+          </button>
+        {/each}
+        <span class="text-xs text-muted">{tr('Chỉ liệt kê app rác ít ai dùng, bạn xem lại danh sách rồi mới xác nhận.')}</span>
       </div>
 
       <!-- header row -->

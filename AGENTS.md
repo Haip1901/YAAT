@@ -1,4 +1,4 @@
-# ADB Toolkit — hướng dẫn cho AI/dev
+# YAAT — hướng dẫn cho AI/dev
 
 Ứng dụng Windows (Tauri v2) quản lý Android qua ADB: debloat theo UAD-ng, Wi-Fi ADB (QR / tcpip), backup/restore.
 Ưu tiên: nhẹ, mượt trên máy yếu, mở rộng dần nhiều tính năng.
@@ -35,7 +35,7 @@ helper/         Java -> helper.dex chạy trên điện thoại (xem helper/READ
 
 ## Kiểm tra
 - `cargo test -p toolkit-core` (có test chạy qua adb giả, chỉ trên Linux/macOS)
-- `cargo check -p adb-toolkit`
+- `cargo check -p yaat`
 - `npm --prefix ui run check` và `npm --prefix ui run build`
 - Xem giao diện không cần điện thoại: `npm --prefix ui run dev` rồi mở http://localhost:5173 (dùng dữ liệu giả).
 

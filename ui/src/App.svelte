@@ -37,7 +37,7 @@
 <div class="flex h-full">
   <nav class="flex w-[212px] shrink-0 flex-col gap-1 border-r border-border bg-surface px-3 py-4">
     <div class="mb-4 flex items-center gap-2 px-2 text-[15px] font-semibold">
-      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-accent-fg">›_</span>ADB Toolkit
+      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-accent-fg">›_</span>YAAT
     </div>
     {#each MAIN_NAV as n (n.id)}
       <button
@@ -54,7 +54,7 @@
     >
       <Icon name={SETTINGS_NAV.icon} />{SETTINGS_NAV.label}
     </button>
-    <div class="mt-1 px-2 text-[11px] text-muted">{tr('UAD-ng: {uadCount} gói', { uadCount: app.uadCount })}</div>
+    <div class="mt-1 flex items-center justify-between px-2 text-[11px] text-muted"><span>{tr('UAD-ng: {uadCount} gói', { uadCount: app.uadCount })}</span><span class="font-mono">v{app.version}</span></div>
   </nav>
 
   <main class="flex min-w-0 flex-1 flex-col">
@@ -74,6 +74,13 @@
       <button class="btn btn-ghost !px-2" onclick={() => app.refreshDevices()} aria-label={tr('Làm mới thiết bị')}><Icon name="refresh" size={16} /></button>
     </header>
 
+    {#if app.update?.available && !app.updateHidden}
+      <div class="flex items-center gap-3 bg-accent-soft px-5 py-2 text-[13px] text-accent">
+        <Icon name="refresh" size={16} /><span class="flex-1">{tr('Có bản YAAT mới: v{latest} (đang dùng v{current}).', { latest: app.update.latest ?? '', current: app.update.current })}</span>
+        <button class="btn btn-ghost" onclick={() => (app.updateHidden = true)}>{tr('Để sau')}</button>
+        <button class="btn btn-primary" disabled={app.updateBusy} onclick={() => app.installUpdate()}>{app.updateBusy ? tr('Đang tải…') : app.update.assetUrl ? tr('Cập nhật ngay') : tr('Mở trang tải')}</button>
+      </div>
+    {/if}
     {#if app.firewall?.supported && !app.firewall.ok && !fwHidden}
       <div class="flex items-center gap-3 bg-expert-soft px-5 py-2 text-[13px] text-expert">
         <Icon name="shield" size={16} /><span class="flex-1">{tr('Tường lửa Windows đang chặn app hoặc adb, nên ghép nối Wi-Fi/QR có thể treo. Bấm sửa (hiện 1 lần hỏi quyền quản trị).')}</span>

@@ -338,7 +338,7 @@ pub fn update_blocking(root: &Path, force: bool) -> Result<UpdateOutcome> {
     }
     let r = agent()
         .get(API)
-        .set("User-Agent", "adb-toolkit")
+        .set("User-Agent", "YAAT")
         .set("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| Error::other(format!("Không hỏi được GitHub: {e}")))?;
@@ -349,7 +349,7 @@ pub fn update_blocking(root: &Path, force: bool) -> Result<UpdateOutcome> {
         write_atomic(&root.join(META_FILE), &serde_json::to_vec(&Meta { tag: tag.clone(), checked_at: now() })?)?;
         return Ok(UpdateOutcome { updated: false, installed: true, tag, message: "scrcpy đã là bản mới nhất".into() });
     }
-    let resp = agent().get(&url).set("User-Agent", "adb-toolkit").call().map_err(|e| Error::other(format!("Tải scrcpy lỗi: {e}")))?;
+    let resp = agent().get(&url).set("User-Agent", "YAAT").call().map_err(|e| Error::other(format!("Tải scrcpy lỗi: {e}")))?;
     let mut zip = Vec::new();
     resp.into_reader().take(MAX_ZIP).read_to_end(&mut zip)?;
     if zip.len() < 500_000 {

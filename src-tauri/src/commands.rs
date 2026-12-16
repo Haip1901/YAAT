@@ -637,6 +637,47 @@ fn firewall_programs(tk: &Toolkit) -> Result<Vec<std::path::PathBuf>> {
     Ok(toolkit_core::firewall::programs(&tk.adb.resolve()?))
 }
 
+// ---------- app version / updates ----------
+
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[tauri::command]
+pub fn app_version() -> &'static str {
+    APP_VERSION
+}
+
+#[tauri::command]
+pub async fn update_check() -> Result<toolkit_core::update::UpdateInfo> {
+    toolkit_core::update::check(APP_VERSION.to_string()).await
+}
+
+/// Downloads the installer from this repo's releases, starts it and closes the app so it can be replaced.
+#[tauri::command]
+pub async fn update_install(app: AppHandle, asset_url: String) -> Result<()> {
+    toolkit_core::update::download_and_run(asset_url).await?;
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    app.exit(0);
+    Ok(())
+}
+
+/// Opens one of YAAT's own GitHub pages in the default browser (anything else is refused).
+#[tauri::command]
+pub fn open_url(url: String) -> Result<()> {
+    if !toolkit_core::update::valid_page_url(&url) {
+        return Err(Error::other("Link không hợp lệ"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer.exe").arg(&url).creation_flags(0x0800_0000).spawn()?;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn firewall_status(state: St<'_>) -> Result<toolkit_core::firewall::FirewallStatus> {
     let progs = firewall_programs(&state.tk)?;

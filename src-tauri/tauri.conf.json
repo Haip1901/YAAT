@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ADB Toolkit",
-  "version": "0.1.0",
-  "identifier": "com.adbtoolkit.app",
+  "productName": "YAAT",
+  "version": "1.0.0",
+  "identifier": "com.yaat.app",
   "build": {
     "beforeDevCommand": "npm --prefix ui run dev",
     "devUrl": "http://localhost:5173",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "ADB Toolkit",
+        "title": "YAAT",
         "width": 1120,
         "height": 740,
         "minWidth": 880,

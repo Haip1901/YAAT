@@ -25,6 +25,8 @@ pub struct Config {
     pub auto_platform_tools: bool,
     /// Download and keep scrcpy up to date automatically.
     pub auto_scrcpy: bool,
+    /// Check GitHub for a newer YAAT release when the app opens.
+    pub auto_app_update: bool,
     /// Keep wireless devices connected (mDNS ports and remembered tcpip addresses).
     pub auto_wifi_reconnect: bool,
     /// Fixed `ip:port` addresses (tcpip mode) to reconnect to.
@@ -51,6 +53,7 @@ impl Default for Config {
             adb_server_port: 5038,
             auto_platform_tools: true,
             auto_scrcpy: true,
+            auto_app_update: true,
             auto_wifi_reconnect: true,
             wifi_known: vec![],
             language: "auto".into(),

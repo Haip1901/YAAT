@@ -3,7 +3,7 @@ import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   Action, AdbStatus, ApplyOutcome, BackupMeta, Config, Device, QrSession,
-  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo, SamsungAt,
+  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo, SamsungAt, UpdateInfo,
 } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -77,6 +77,10 @@ export const api = {
   scrcpyStop: (serial: string) => call<void>('scrcpy_stop', { serial }),
   toolsStatus: () => call<ToolsStatus>('tools_status'),
   toolsUpdate: (force: boolean) => call<ToolsOutcome>('tools_update', { force }),
+  appVersion: () => call<string>('app_version'),
+  updateCheck: () => call<UpdateInfo>('update_check'),
+  updateInstall: (assetUrl: string) => call<void>('update_install', { assetUrl }),
+  openUrl: (url: string) => call<void>('open_url', { url }),
   firewallStatus: () => call<FirewallStatus>('firewall_status'),
   firewallFix: () => call<FirewallStatus>('firewall_fix'),
 

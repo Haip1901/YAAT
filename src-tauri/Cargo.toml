@@ -1,8 +1,8 @@
 [package]
-name = "adb-toolkit"
-version = "0.1.0"
+name = "yaat"
+version = "1.0.0"
 edition = "2021"
-description = "ADB Toolkit desktop app (Tauri v2 shell)"
+description = "YAAT (Yet Another Android Toolkit) desktop app (Tauri v2 shell)"
 license = "GPL-3.0-or-later"
 
 [build-dependencies]
