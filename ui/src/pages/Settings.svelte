@@ -10,6 +10,12 @@
   let updating = $state(false);
   let tools = $state<ToolsStatus | null>(null);
   let toolsBusy = $state(false);
+  let updChecking = $state(false);
+  async function checkNow() {
+    updChecking = true;
+    await app.checkUpdate(true);
+    updChecking = false;
+  }
 
   onMount(() => {
     api.toolsStatus().then((t) => (tools = t)).catch(() => {});
@@ -167,6 +173,33 @@
     <div class="flex items-center justify-between gap-4 py-3">
       <div><div class="font-medium">{tr('Cổng tcpip')}</div><div class="text-[13px] text-muted">{tr('Dùng khi bật Wi-Fi ADB bằng cáp.')}</div></div>
       <input class="input w-24" type="number" min="1024" max="65535" value={app.config.tcpipPort} onchange={(e) => app.saveConfig({ tcpipPort: Math.min(65535, Math.max(1024, +e.currentTarget.value || 5555)) })} />
+    </div>
+  </section>
+
+  <section class="card p-5">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h2 class="text-[15px] font-semibold">YAAT <span class="font-mono text-[13px] font-normal text-muted">v{app.version}</span></h2>
+        <div class="text-[13px] text-muted">Yet Another Android Toolkit</div>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button class="btn" onclick={() => api.openUrl('https://github.com/Haip1901/YAAT').catch((e) => app.toast('error', errText(e)))}>GitHub</button>
+        <button class="btn" disabled={updChecking} onclick={checkNow}>{updChecking ? tr('Đang kiểm tra…') : tr('Kiểm tra cập nhật')}</button>
+      </div>
+    </div>
+    {#if app.update?.available}
+      <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-accent-soft p-3 text-[13px] text-accent">
+        <span>{tr('Có bản mới: v{latest}', { latest: app.update.latest ?? '' })}</span>
+        <button class="btn btn-primary" disabled={app.updateBusy} onclick={() => app.installUpdate()}>{app.updateBusy ? tr('Đang tải…') : app.update.assetUrl ? tr('Cập nhật ngay') : tr('Mở trang tải')}</button>
+      </div>
+    {/if}
+    <div class="mt-2 divide-y divide-border">
+      {@render toggle(tr('Tự kiểm tra bản mới khi mở app'), tr('Hỏi GitHub (Haip1901/YAAT) xem có bản mới không, nếu có sẽ hiện thông báo để bạn bấm cập nhật.'), app.config.autoAppUpdate, (v) => app.saveConfig({ autoAppUpdate: v }))}
+    </div>
+    <div class="mt-3 space-y-1 border-t border-border pt-3 text-[13px] text-muted">
+      <div>{tr('Tác giả')}: <button class="text-accent hover:underline" onclick={() => api.openUrl('https://github.com/Haip1901').catch(() => {})}>Haip1901</button></div>
+      <div>{tr('Dùng dữ liệu và công cụ từ: Universal Android Debloater Next Generation (GPL-3.0), scrcpy (Genymobile), Android platform-tools (Google).')}</div>
+      <div>{tr('Giấy phép: GPL-3.0')}</div>
     </div>
   </section>
 

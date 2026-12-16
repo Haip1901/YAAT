@@ -2,7 +2,7 @@
 name = "toolkit-core"
 version = "0.1.0"
 edition = "2021"
-description = "ADB Toolkit core: adb runner, devices, wifi pairing, packages, UAD lists, icons, backups, config"
+description = "YAAT core: adb runner, devices, wifi pairing, packages, UAD lists, icons, backups, config"
 license = "GPL-3.0-or-later"
 
 [dependencies]

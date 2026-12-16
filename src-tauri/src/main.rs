@@ -32,10 +32,12 @@ fn main() {
         })
         .setup(|app| {
             let root = app.path().app_data_dir()?;
+            migrate_old_data(&root);
             let tk = Arc::new(Toolkit::open(root)?);
             app.manage(AppState::new(tk.clone()));
             spawn_device_poller(app.handle().clone(), tk.clone());
             spawn_tools_update(app.handle().clone(), tk.clone());
+            spawn_app_update_check(app.handle().clone(), tk.clone());
             spawn_wifi_reconnect(tk.clone());
             spawn_list_update(app.handle().clone(), tk);
             Ok(())
@@ -97,9 +99,37 @@ fn main() {
             commands::scrcpy_stop,
             commands::firewall_status,
             commands::firewall_fix,
+            commands::app_version,
+            commands::update_check,
+            commands::update_install,
+            commands::open_url,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running ADB Toolkit");
+        .expect("error while running YAAT");
+}
+
+/// The app was called "ADB Toolkit" (com.adbtoolkit.app) before 1.0.0: move its data folder over once.
+fn migrate_old_data(root: &std::path::Path) {
+    let Some(parent) = root.parent() else { return };
+    let old = parent.join("com.adbtoolkit.app");
+    if old.is_dir() && !root.exists() {
+        let _ = std::fs::rename(&old, root);
+    }
+}
+
+/// Looks for a newer release on GitHub shortly after start and tells the UI.
+fn spawn_app_update_check(app: tauri::AppHandle, tk: Arc<Toolkit>) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        if !tk.config.get().auto_app_update {
+            return;
+        }
+        if let Ok(info) = toolkit_core::update::check(commands::APP_VERSION.to_string()).await {
+            if info.available {
+                let _ = app.emit("app:update", info);
+            }
+        }
+    });
 }
 
 /// Keeps wireless devices connected: every few seconds re-link mDNS devices, and less often the remembered tcpip ones.

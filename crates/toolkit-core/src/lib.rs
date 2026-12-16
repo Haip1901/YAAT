@@ -1,4 +1,4 @@
-//! ADB Toolkit core. UI-agnostic: the Tauri shell only forwards calls here.
+//! YAAT core. UI-agnostic: the Tauri shell only forwards calls here.
 
 pub mod adb;
 pub mod adware;
@@ -17,6 +17,7 @@ pub mod samsung_at;
 pub mod scrcpy;
 pub mod firewall;
 pub mod uad;
+pub mod update;
 pub mod usbmodes;
 pub mod wifi;
 

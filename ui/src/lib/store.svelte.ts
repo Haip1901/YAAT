@@ -2,7 +2,7 @@ import { tr } from './i18n.svelte';
 import { api, on, errText } from './api';
 import { applyAccent } from './theme';
 import { i18n } from './i18n.svelte';
-import type { AdbStatus, Config, Device, FirewallStatus, MonitorStatus, Page, ToolsOutcome } from './types';
+import type { UpdateInfo, AdbStatus, Config, Device, FirewallStatus, MonitorStatus, Page, ToolsOutcome } from './types';
 
 export interface Toast {
   id: number;
@@ -22,6 +22,7 @@ const DEFAULT_CONFIG: Config = {
   adbServerPort: 5038,
   autoPlatformTools: true,
   autoScrcpy: true,
+  autoAppUpdate: true,
   autoWifiReconnect: true,
   wifiKnown: [],
   language: 'auto',
@@ -41,6 +42,10 @@ class Store {
   firewallBusy = $state(false);
   monitor = $state<MonitorStatus>({ running: false, events: 0, packages: 0 });
   ready = $state(false);
+  version = $state('');
+  update = $state<UpdateInfo | null>(null);
+  updateBusy = $state(false);
+  updateHidden = $state(false);
   #toastId = 0;
 
   get device(): Device | null {
@@ -49,6 +54,32 @@ class Store {
 
   get readyDevices(): Device[] {
     return this.devices.filter((d) => d.state === 'device');
+  }
+
+  /** Asks GitHub for a newer release. `manual` also reports "already latest" and errors. */
+  async checkUpdate(manual = false) {
+    try {
+      const u = await api.updateCheck();
+      this.update = u;
+      if (manual) this.toast('ok', u.available ? tr('Có bản mới {v}', { v: u.latest ?? '' }) : tr('Bạn đang dùng bản mới nhất'));
+    } catch (e) {
+      if (manual) this.toast('error', errText(e));
+    }
+  }
+
+  async installUpdate() {
+    const u = this.update;
+    if (!u?.assetUrl) {
+      api.openUrl(u?.pageUrl ?? 'https://github.com/Haip1901/YAAT/releases').catch(() => {});
+      return;
+    }
+    this.updateBusy = true;
+    try {
+      await api.updateInstall(u.assetUrl); // the app closes itself once the installer is running
+    } catch (e) {
+      this.toast('error', errText(e));
+      this.updateBusy = false;
+    }
   }
 
   async checkFirewall() {
@@ -130,6 +161,7 @@ class Store {
     } catch {
       /* keep defaults */
     }
+    api.appVersion().then((v) => (this.version = v)).catch(() => {});
     this.applyTheme();
     await Promise.allSettled([
       this.refreshAdb(),
@@ -150,6 +182,7 @@ class Store {
       await this.refreshDevices();
     });
     this.checkFirewall();
+    await on<UpdateInfo>('app:update', (u) => (this.update = u));
     await on<MonitorStatus>('ads:monitor', (m) => (this.monitor = m));
     await on<string>('ads:monitor-error', (m) => this.toast('error', tr('Theo dõi popup lỗi: {m}', { m })));
     this.ready = true;

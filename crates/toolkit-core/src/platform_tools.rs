@@ -186,7 +186,7 @@ pub fn agent() -> ureq::Agent {
 fn head() -> Result<Remote> {
     let r = agent()
         .head(URL)
-        .set("User-Agent", "adb-toolkit")
+        .set("User-Agent", "YAAT")
         .timeout(Duration::from_secs(15))
         .call()
         .map_err(|e| Error::other(format!("Không hỏi được Google: {e}")))?;
@@ -198,7 +198,7 @@ fn head() -> Result<Remote> {
 }
 
 fn download() -> Result<Vec<u8>> {
-    let r = agent().get(URL).set("User-Agent", "adb-toolkit").call().map_err(|e| Error::other(format!("Tải platform-tools lỗi: {e}")))?;
+    let r = agent().get(URL).set("User-Agent", "YAAT").call().map_err(|e| Error::other(format!("Tải platform-tools lỗi: {e}")))?;
     let mut buf = Vec::new();
     r.into_reader().take(MAX_ZIP).read_to_end(&mut buf)?;
     if buf.len() < 1_000_000 {

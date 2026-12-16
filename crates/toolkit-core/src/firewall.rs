@@ -63,8 +63,8 @@ pub fn fix_script(programs: &[PathBuf], log: &Path) -> String {
         let p = ps_quote(&p.display().to_string());
         s.push_str(&format!(
             "  Get-NetFirewallApplicationFilter | Where-Object {{ $_.Program -ieq {p} }} | Get-NetFirewallRule | Remove-NetFirewallRule\n\
-             \x20 New-NetFirewallRule -DisplayName 'ADB Toolkit {i} in' -Direction Inbound -Action Allow -Program {p} -Profile Any | Out-Null\n\
-             \x20 New-NetFirewallRule -DisplayName 'ADB Toolkit {i} out' -Direction Outbound -Action Allow -Program {p} -Profile Any | Out-Null\n"
+             \x20 New-NetFirewallRule -DisplayName 'YAAT {i} in' -Direction Inbound -Action Allow -Program {p} -Profile Any | Out-Null\n\
+             \x20 New-NetFirewallRule -DisplayName 'YAAT {i} out' -Direction Outbound -Action Allow -Program {p} -Profile Any | Out-Null\n"
         ));
     }
     s.push_str("  'OK' | Out-File -Encoding ascii $log\n} catch {\n  ($_ | Out-String) | Out-File -Encoding utf8 $log\n  exit 1\n}\n");
@@ -107,8 +107,8 @@ mod imp {
     }
 
     pub fn fix(programs: &[PathBuf]) -> Result<()> {
-        let file = std::env::temp_dir().join("adb-toolkit-firewall.ps1");
-        let log = std::env::temp_dir().join("adb-toolkit-firewall.log");
+        let file = std::env::temp_dir().join("yaat-firewall.ps1");
+        let log = std::env::temp_dir().join("yaat-firewall.log");
         let _ = std::fs::remove_file(&log);
         std::fs::write(&file, fix_script(programs, &log))?;
         let f = ps_quote(&file.display().to_string());

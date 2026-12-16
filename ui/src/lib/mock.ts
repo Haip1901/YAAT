@@ -18,6 +18,11 @@ const devices: Device[] = [
 ];
 
 const KNOWN: [string, string, Safety, 'user' | 'system', string][] = [
+  ['com.samsung.android.bixby.agent', 'Bixby Voice', 'safe', 'system', 'Samsung Bixby.'],
+  ['com.samsung.android.app.spage', 'Samsung Free', 'safe', 'system', 'Samsung Free feed.'],
+  ['com.samsung.android.arzone', 'AR Zone', 'safe', 'system', 'AR Zone.'],
+  ['com.facebook.services', 'Facebook Services', 'safe', 'system', 'Facebook stub.'],
+  ['com.google.android.videos', 'Google TV', 'safe', 'system', 'Google TV.'],
   ['com.facebook.katana', 'Facebook', 'advanced', 'user', 'Facebook app. Safe to remove if you do not use it.'],
   ['com.google.android.youtube', 'YouTube', 'advanced', 'system', 'Google YouTube app.'],
   ['com.google.android.gms', 'Google Play services', 'danger', 'system', 'Core Google services. Removing breaks most apps.'],
@@ -55,7 +60,7 @@ function makeApps(): AppInfo[] {
 }
 
 let apps = makeApps();
-let config: Config = { adbPath: null, userId: 0, theme: 'system', autoUpdateLists: true, autoBackupBeforeChange: true, tcpipPort: 5555, lastSerial: null, fetchIcons: true, adbServerPort: 5038, autoPlatformTools: true, autoScrcpy: true, autoWifiReconnect: true, wifiKnown: [], language: 'auto', accent: '', monet: false };
+let config: Config = { adbPath: null, userId: 0, theme: 'system', autoUpdateLists: true, autoBackupBeforeChange: true, tcpipPort: 5555, lastSerial: null, fetchIcons: true, adbServerPort: 5038, autoPlatformTools: true, autoScrcpy: true, autoAppUpdate: true, autoWifiReconnect: true, wifiKnown: [], language: 'auto', accent: '', monet: false };
 let backups: BackupMeta[] = [
   { id: '1', name: 'Trước khi debloat', createdAt: 1765300000, serial: 'R58M12345', model: 'RMX1925', userId: 0, total: 435, removed: 0, disabled: 2, auto: false },
 ];
@@ -74,7 +79,7 @@ let suspects: Suspect[] = [
 ];
 let dbCount = 3;
 let allow: string[] = ['com.mycorp.'];
-const dbi = () => ({ name: 'Hai Ads DB', path: 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\hai-ads.json', count: dbCount, allow });
+const dbi = () => ({ name: 'Hai Ads DB', path: 'C:\\Users\\you\\AppData\\Roaming\\com.yaat.app\\hai-ads.json', count: dbCount, allow });
 let fwOk = false;
 let scrcpyOpts: any = { shortSide: 0, codec: 'h264', bitrateMbps: 16, maxFps: 60, rotation: 'auto', renderer: 'auto', audio: true, audioSource: 'output', audioDup: 'off', hwdec: 'auto', audioCodec: 'opus', audioBufferMs: 0, videoBufferMs: 0, stayAwake: true, screenOff: false, alwaysOnTop: false, fullscreen: false, borderless: false, showTouches: false, viewOnly: false, record: false, recordDir: '', extra: '' };
 const scrcpyRunning = new Set<string>();
@@ -112,7 +117,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'wifi_scan_start': setTimeout(() => emit('wifi:pairing', [{ name: 'adb-RMX1925-x7Kq', ip: '192.168.1.37', port: 38123 }]), 900); return null;
     case 'wifi_scan_stop': return null;
     case 'wifi_pair_code': await sleep(800); return `${args.ip}:40111`;
-    case 'scrcpy_status': return { installed: true, source: 'managed', path: 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\scrcpy\\scrcpy.exe', version: '3.3.3', tag: 'v3.3.3', checkedAt: Math.floor(Date.now() / 1000) - 7200 };
+    case 'scrcpy_status': return { installed: true, source: 'managed', path: 'C:\\Users\\you\\AppData\\Roaming\\com.yaat.app\\scrcpy\\scrcpy.exe', version: '3.3.3', tag: 'v3.3.3', checkedAt: Math.floor(Date.now() / 1000) - 7200 };
     case 'scrcpy_update': await sleep(1000); return { updated: false, installed: true, tag: 'v3.3.3', message: 'scrcpy đã là bản mới nhất' };
     case 'scrcpy_get_options': return scrcpyOpts;
     case 'scrcpy_set_options': scrcpyOpts = args.options; return null;
@@ -121,8 +126,12 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'scrcpy_running': return [...scrcpyRunning];
     case 'scrcpy_start': scrcpyRunning.add(args.serial); emit('scrcpy:state', { serial: args.serial, running: true, code: null }); setTimeout(() => emit('scrcpy:log', [args.serial, 'scrcpy 3.3.3 <https://github.com/Genymobile/scrcpy>']), 200); setTimeout(() => emit('scrcpy:log', [args.serial, 'INFO: Renderer: direct3d']), 400); return null;
     case 'scrcpy_stop': scrcpyRunning.delete(args.serial); emit('scrcpy:state', { serial: args.serial, running: false, code: null }); return null;
-    case 'tools_status': return { managedPath: 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\platform-tools', installed: true, checkedAt: Math.floor(Date.now() / 1000) - 3600 };
+    case 'tools_status': return { managedPath: 'C:\\Users\\you\\AppData\\Roaming\\com.yaat.app\\platform-tools', installed: true, checkedAt: Math.floor(Date.now() / 1000) - 3600 };
     case 'tools_update': await sleep(1200); return { updated: false, installed: true, message: 'platform-tools đã là bản mới nhất' };
+    case 'app_version': return '1.0.0';
+    case 'update_check': await sleep(500); return { current: '1.0.0', latest: '1.0.0', available: false, notes: '', pageUrl: 'https://github.com/Haip1901/YAAT/releases', assetUrl: null, assetName: null };
+    case 'update_install': await sleep(800); return null;
+    case 'open_url': return null;
     case 'firewall_status': return { supported: true, ok: fwOk, programs: [] };
     case 'firewall_fix': await sleep(1000); fwOk = true; return { supported: true, ok: true, programs: [] };
     case 'adb_status': return { ok: true, path: 'C:\\platform-tools\\adb.exe', version: 'Android Debug Bridge version 1.0.41', error: null, helperAvailable: true, tooOld: false, serverPort: 5038 };
@@ -166,7 +175,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'restore_backup': return { planned: 3, results: [], safetyBackup: null };
     case 'delete_backup': backups = backups.filter((b) => b.id !== args.id); return null;
     case 'rename_backup': return null;
-    case 'backups_dir': return 'C:\\Users\\you\\AppData\\Roaming\\com.adbtoolkit.app\\backups';
+    case 'backups_dir': return 'C:\\Users\\you\\AppData\\Roaming\\com.yaat.app\\backups';
     case 'wifi_qr_start': {
       const s = { name: 'adbkit-demo1234', password: 'abcdEFGH12', payload: 'WIFI:T:ADB;S:adbkit-demo1234;P:abcdEFGH12;;' };
       (async () => {
