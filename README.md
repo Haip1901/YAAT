@@ -4,7 +4,7 @@ Công cụ Windows nhẹ, nhanh để quản lý điện thoại Android qua ADB
 Rust (lõi) + Tauri v2 + Svelte 5 + Tailwind v4. Giao diện tiếng Việt / English, hỗ trợ màu nhấn và Monet.
 
 ## Tính năng
-- **Thông tin máy**: model, Android, chip, RAM, bộ nhớ, màn hình, pin (sức khoẻ, số lần sạc nếu máy cho đọc), bootloader, ảnh màn hình; nhận diện máy ở chế độ Fastboot (đọc `getvar`), Samsung Download mode, MTP, EDL/BROM. Chỉ đọc, không flash.
+- **Thông tin thiết bị**: model, Android, chip, RAM, bộ nhớ, màn hình, pin (sức khoẻ, số lần sạc nếu máy cho đọc), bootloader, ảnh màn hình; nhận diện máy ở chế độ Fastboot (đọc `getvar`), Samsung Download mode, MTP, EDL/BROM. Chỉ đọc, không flash.
 - **Ứng dụng**: danh sách app kèm icon và tên thật, nhãn an toàn theo [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (Safe / Advanced / Expert / Danger), gỡ / tắt / bật / khôi phục, tìm kiếm, tự sao lưu trước khi đổi.
 - **Xoá quảng cáo**: quét app đội lốt dọn rác / tăng tốc / diệt virus, app tên giả, popup nền hung hãn; database cá nhân + whitelist; luôn xác nhận trước khi xoá (tạm tắt → kiểm tra → xoá).
 - **Phản chiếu màn hình**: scrcpy tự tải và cập nhật, độ phân giải theo cạnh ngắn, codec, FPS, bitrate, âm thanh (kể cả giữ tiếng game trên máy + thu về PC), cấu hình nhanh, ghi hình.

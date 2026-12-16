@@ -508,7 +508,7 @@ export const EN: Record<string, string> = {
  "Số nhân / kiến trúc": "Cores / architecture",
  "Số serial": "Serial number",
  "Sức khoẻ pin": "Battery health",
- "Thông tin máy": "Device info",
+ "Thông tin thiết bị": "Device info",
  "Thời gian đã bật": "Uptime",
  "Treble / A-B": "Treble / A-B",
  "Trạng thái": "Status",

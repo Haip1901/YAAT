@@ -14,7 +14,7 @@
   import Settings from './pages/Settings.svelte';
 
   const NAV: { id: Page; label: string; icon: 'apps' | 'wifi' | 'archive' | 'settings' | 'shield' | 'monitor' | 'phone' }[] = $derived([
-    { id: 'device', label: tr('Thông tin máy'), icon: 'phone' },
+    { id: 'device', label: tr('Thông tin thiết bị'), icon: 'phone' },
     { id: 'apps', label: tr('Ứng dụng'), icon: 'apps' },
     { id: 'ads', label: tr('Xoá quảng cáo'), icon: 'shield' },
     { id: 'screen', label: tr('Phản chiếu'), icon: 'monitor' },
