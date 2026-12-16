@@ -825,3 +825,42 @@ pub async fn scrcpy_start(
     });
     Ok(())
 }
+
+// ---------- thông tin máy / fastboot / chế độ USB (chỉ đọc) ----------
+
+#[tauri::command]
+pub async fn phone_info(state: St<'_>, serial: String) -> Result<toolkit_core::deviceinfo::PhoneInfo> {
+    toolkit_core::deviceinfo::read(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn phone_screenshot(state: St<'_>, serial: String) -> Result<String> {
+    let png = toolkit_core::deviceinfo::screenshot(&state.tk.adb, &serial).await?;
+    Ok(format!("data:image/png;base64,{}", toolkit_core::deviceinfo::base64(&png)))
+}
+
+#[tauri::command]
+pub async fn phone_reboot(state: St<'_>, serial: String, mode: String) -> Result<()> {
+    toolkit_core::deviceinfo::reboot(&state.tk.adb, &serial, &mode).await
+}
+
+#[tauri::command]
+pub async fn usb_modes() -> Result<Vec<toolkit_core::usbmodes::UsbDevice>> {
+    toolkit_core::usbmodes::scan().await
+}
+
+#[tauri::command]
+pub async fn fastboot_devices(state: St<'_>) -> Result<Vec<String>> {
+    // fastboot.exe missing is not an error for the page, it just means nothing to list
+    Ok(toolkit_core::fastboot::devices(&state.tk.adb).await.unwrap_or_default())
+}
+
+#[tauri::command]
+pub async fn fastboot_info(state: St<'_>, serial: String) -> Result<toolkit_core::fastboot::FastbootInfo> {
+    toolkit_core::fastboot::info(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn fastboot_reboot(state: St<'_>, serial: String, mode: String) -> Result<()> {
+    toolkit_core::fastboot::reboot(&state.tk.adb, &serial, &mode).await
+}

@@ -3,7 +3,7 @@ import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   Action, AdbStatus, ApplyOutcome, BackupMeta, Config, Device, QrSession,
-  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo,
+  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo,
 } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -86,6 +86,13 @@ export const api = {
   adsIgnore: (pkg: string) => call<DbInfo>('ads_ignore', { package: pkg }),
   adsDbInfo: () => call<DbInfo>('ads_db_info'),
   adsDbAdd: (pkg: string, note: string) => call<DbInfo>('ads_db_add', { package: pkg, note }),
+  phoneInfo: (serial: string) => call<PhoneInfo>('phone_info', { serial }),
+  phoneScreenshot: (serial: string) => call<string>('phone_screenshot', { serial }),
+  phoneReboot: (serial: string, mode: string) => call<void>('phone_reboot', { serial, mode }),
+  usbModes: () => call<UsbDevice[]>('usb_modes'),
+  fastbootDevices: () => call<string[]>('fastboot_devices'),
+  fastbootInfo: (serial: string) => call<FastbootInfo>('fastboot_info', { serial }),
+  fastbootReboot: (serial: string, mode: string) => call<void>('fastboot_reboot', { serial, mode }),
   adsAllowAdd: (entry: string) => call<DbInfo>('ads_allow_add', { entry }),
   adsAllowRemove: (entry: string) => call<DbInfo>('ads_allow_remove', { entry }),
   adsMonitorStart: (serial: string) => call<void>('ads_monitor_start', { serial }),
