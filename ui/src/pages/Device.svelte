@@ -209,8 +209,7 @@
 <div class="h-full overflow-y-auto"><div class="mx-auto flex w-full max-w-[1000px] flex-col gap-4 p-5">
   <div class="flex items-center gap-3">
     <div class="flex-1">
-      <h1 class="text-lg font-semibold">{tr('Thông tin máy')}</h1>
-      <p class="text-[13px] text-muted">{tr('Đọc thông tin từ máy qua cáp. Chỉ đọc: không flash, không ghi gì vào máy.')}</p>
+      <h1 class="text-lg font-semibold">{tr('Thông tin thiết bị')}</h1>
     </div>
     {#if info}<button class="btn" onclick={copyAll}><Icon name="copy" size={14} /> {tr('Sao chép')}</button>{/if}
     <button class="btn" disabled={loading} onclick={() => { loadPhone(); loadModes(); }}><Icon name="refresh" size={14} /> {tr('Làm mới')}</button>
