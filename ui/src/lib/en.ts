@@ -538,5 +538,10 @@ export const EN: Record<string, string> = {
  "Đọc thông tin từ máy qua cáp. Chỉ đọc: không flash, không ghi gì vào máy.": "Reads information from the phone over the cable. Read-only: no flashing, nothing is written to the phone.",
  "Slot hiện tại": "Current slot",
  "Thông tin chung": "General",
- "Phiên bản bootloader": "Bootloader version"
+ "Phiên bản bootloader": "Bootloader version",
+ "Mã định danh (UN)": "Unique number (UN)",
+ "Chế độ USB": "USB mode",
+ "Trạng thái khoá": "Lock status",
+ "Đang đọc thông tin qua cổng {port}…": "Reading information through {port}…",
+ "Dữ liệu thô từ máy": "Raw data from phone"
 };

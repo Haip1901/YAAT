@@ -13,6 +13,7 @@ pub mod helper;
 pub mod icons;
 pub mod packages;
 pub mod platform_tools;
+pub mod samsung_at;
 pub mod scrcpy;
 pub mod firewall;
 pub mod uad;

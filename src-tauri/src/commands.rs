@@ -864,3 +864,8 @@ pub async fn fastboot_info(state: St<'_>, serial: String) -> Result<toolkit_core
 pub async fn fastboot_reboot(state: St<'_>, serial: String, mode: String) -> Result<()> {
     toolkit_core::fastboot::reboot(&state.tk.adb, &serial, &mode).await
 }
+
+#[tauri::command]
+pub async fn samsung_at_info(port: String) -> Result<toolkit_core::samsung_at::SamsungAt> {
+    toolkit_core::samsung_at::query(port).await
+}

@@ -68,6 +68,7 @@ fn main() {
             commands::phone_screenshot,
             commands::phone_reboot,
             commands::usb_modes,
+            commands::samsung_at_info,
             commands::fastboot_devices,
             commands::fastboot_info,
             commands::fastboot_reboot,

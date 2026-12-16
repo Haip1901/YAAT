@@ -263,11 +263,15 @@ export interface PhoneInfo {
 }
 export interface UsbStorage { name: string; total: number; free: number }
 export interface UsbDevice {
-  vid: string; pid: string; serial: string | null; name: string; vendor: string | null; mode: string; storages: UsbStorage[];
+  vid: string; pid: string; serial: string | null; name: string; vendor: string | null; mode: string; storages: UsbStorage[]; comPort: string | null;
 }
 export interface FastbootInfo {
   serial: string; product: string | null; variant: string | null; bootloader: string | null; baseband: string | null;
   secure: boolean | null; unlocked: boolean | null; slot: string | null; slotCount: number | null;
   userspace: boolean | null; maxDownload: string | null; batteryMv: string | null; hwRevision: string | null;
   vars: [string, string][];
+}
+export interface SamsungAt {
+  port: string; model: string | null; versions: [string, string][]; serial: string | null; imei: string | null; imei2: string | null; bit: string | null;
+  uniqueNumber: string | null; mcc: string | null; mnc: string | null; usbMode: string | null; lock: string | null; raw: string;
 }
