@@ -3,7 +3,7 @@ import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   Action, AdbStatus, ApplyOutcome, BackupMeta, Config, Device, QrSession,
-  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo,
+  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo, SamsungAt,
 } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -90,6 +90,7 @@ export const api = {
   phoneScreenshot: (serial: string) => call<string>('phone_screenshot', { serial }),
   phoneReboot: (serial: string, mode: string) => call<void>('phone_reboot', { serial, mode }),
   usbModes: () => call<UsbDevice[]>('usb_modes'),
+  samsungAtInfo: (port: string) => call<SamsungAt>('samsung_at_info', { port }),
   fastbootDevices: () => call<string[]>('fastboot_devices'),
   fastbootInfo: (serial: string) => call<FastbootInfo>('fastboot_info', { serial }),
   fastbootReboot: (serial: string, mode: string) => call<void>('fastboot_reboot', { serial, mode }),

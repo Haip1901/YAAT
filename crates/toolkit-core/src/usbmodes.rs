@@ -25,6 +25,8 @@ pub struct UsbDevice {
     /// adb | fastboot | samsung-download | samsung-mtp | mtp | qualcomm-edl | mediatek-brom
     pub mode: String,
     pub storages: Vec<Storage>,
+    /// `COM8` of the "SAMSUNG Mobile USB Modem" port (Samsung phones in MTP mode)
+    pub com_port: Option<String>,
 }
 
 fn vendor_of(vid: &str) -> Option<&'static str> {
@@ -59,7 +61,7 @@ pub fn classify(vid: &str, pid: &str, text: &str) -> Option<&'static str> {
     if t.contains("bootloader interface") || t.contains("fastboot") {
         return Some("fastboot");
     }
-    if t.contains("wpd") || t.contains("mtp") || t.contains("portable") || t.contains("ptp") {
+    if t.contains("wpd") || t.contains("mtp") || t.contains("portable") || t.contains("ptp") || (vid == "04e8" && t.contains("modem")) {
         return Some(if vid == "04e8" { "samsung-mtp" } else { "mtp" });
     }
     if t.contains("adb interface") || t.contains("android composite adb") {
@@ -90,6 +92,7 @@ pub fn parse_scan(text: &str) -> Vec<UsbDevice> {
         names: Vec<String>,
         blob: String,
         storages: Vec<Storage>,
+        com: Option<String>,
     }
     let mut groups: BTreeMap<(String, String), Acc> = BTreeMap::new();
     for line in text.lines() {
@@ -105,6 +108,14 @@ pub fn parse_scan(text: &str) -> Vec<UsbDevice> {
                     a.names.push(f[2].trim().to_string());
                 }
                 a.blob.push_str(&format!(" {} {} {}", f[2], f[3], f[4]));
+            }
+            Some("COM") if f.len() >= 3 => {
+                // COM|COM8|SAMSUNG Mobile USB Modem #4 (COM8)|USB\VID_04E8&PID_6860&MI_01\...
+                if let Some((vid, pid, _, _)) = f.get(3).and_then(|id| split_id(id)) {
+                    let a = groups.entry((vid, pid)).or_default();
+                    a.com = Some(f[1].trim().to_uppercase());
+                    a.blob.push_str(&format!(" {}", f[2]));
+                }
             }
             Some("STO") if f.len() >= 8 => {
                 let a = groups.entry((f[1].to_lowercase(), f[2].to_lowercase())).or_default();
@@ -134,7 +145,7 @@ pub fn parse_scan(text: &str) -> Vec<UsbDevice> {
                 .cloned()
                 .unwrap_or_else(|| vendor_of(&vid).unwrap_or("Android").to_string());
             let vendor = vendor_of(&vid).map(|s| s.to_string());
-            Some(UsbDevice { vid, pid, serial: a.serial, name, vendor, mode: mode.to_string(), storages: a.storages })
+            Some(UsbDevice { vid, pid, serial: a.serial, name, vendor, mode: mode.to_string(), storages: a.storages, com_port: a.com })
         })
         .collect()
 }
@@ -143,6 +154,7 @@ pub fn parse_scan(text: &str) -> Vec<UsbDevice> {
 const SCRIPT: &str = r#"
 $ErrorActionPreference='SilentlyContinue'
 Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_*' } | ForEach-Object { "PNP|$($_.InstanceId)|$($_.FriendlyName)|$($_.Class)|$($_.Manufacturer)|$($_.Status)" }
+Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID -like 'USB\VID_04E8*' -and $_.Name -match '\((COM\d+)\)' } | ForEach-Object { "COM|$($matches[1])|$($_.Name)|$($_.PNPDeviceID)" }
 try {
   $sh = New-Object -ComObject Shell.Application
   foreach ($d in $sh.NameSpace(17).Items()) {
@@ -185,6 +197,7 @@ mod tests {
         let t = "PNP|USB\\VID_04E8&PID_685D\\ABCDEF|SAMSUNG Mobile USB Modem|Modem|SAMSUNG|OK\n\
 PNP|USB\\VID_04E8&PID_6860\\RF8N123|SM-A075F|WPD|Samsung|OK\n\
 PNP|USB\\VID_04E8&PID_6860&MI_00\\6&1a2b&0&0000|SAMSUNG Android ADB Interface|USB|Samsung|OK\n\
+COM|COM8|SAMSUNG Mobile USB Modem #4 (COM8)|USB\\VID_04E8&PID_6860&MI_01\\6&1a2b&0&0001\n\
 STO|04e8|6860|rf8n123|Galaxy A07|Internal storage|128000000000|90000000000\n\
 PNP|USB\\VID_05C6&PID_9008\\5&2f&0&1|Qualcomm HS-USB QDLoader 9008|Ports|Qualcomm|OK\n\
 PNP|USB\\VID_046D&PID_C52B\\5&3&0&2|USB Receiver|USB|Logitech|OK\n";
@@ -194,6 +207,7 @@ PNP|USB\\VID_046D&PID_C52B\\5&3&0&2|USB Receiver|USB|Logitech|OK\n";
         let mtp = by("samsung-mtp").unwrap();
         assert_eq!(mtp.serial.as_deref(), Some("RF8N123"));
         assert_eq!(mtp.storages, vec![Storage { name: "Internal storage".into(), total: 128000000000, free: 90000000000 }]);
+        assert_eq!(mtp.com_port.as_deref(), Some("COM8"));
         assert_eq!(by("qualcomm-edl").unwrap().vendor.as_deref(), Some("Qualcomm"));
         assert_eq!(d.len(), 3); // the Logitech receiver is not a phone
     }

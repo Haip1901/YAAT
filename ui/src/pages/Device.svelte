@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { api, errText } from '../lib/api';
-  import type { FastbootInfo, PhoneInfo, UsbDevice } from '../lib/types';
+  import type { FastbootInfo, PhoneInfo, SamsungAt, UsbDevice } from '../lib/types';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
 
@@ -56,6 +56,30 @@
       fbBusy = null;
     }
   }
+  let at = $state<Record<string, SamsungAt | string>>({});
+  let atBusy = $state<string | null>(null);
+  async function readAt(port: string) {
+    atBusy = port;
+    try {
+      at[port] = await api.samsungAtInfo(port);
+    } catch (e) {
+      at[port] = errText(e);
+    } finally {
+      atBusy = null;
+    }
+  }
+  const atRows = (a: SamsungAt): Row[] => [
+    [tr('Mã model'), v(a.model)],
+    ...a.versions.map(([k, val]): Row => [k, val]),
+    [tr('Số serial'), v(a.serial)],
+    ['IMEI', v(a.imei)],
+    ...(a.imei2 ? ([['IMEI 2', a.imei2]] as Row[]) : []),
+    ...(a.bit ? ([['Bit', a.bit]] as Row[]) : []),
+    [tr('Mã định danh (UN)'), v(a.uniqueNumber)],
+    ['MCC / MNC', `${v(a.mcc)} / ${v(a.mnc)}`],
+    [tr('Chế độ USB'), v(a.usbMode)],
+    [tr('Trạng thái khoá'), v(a.lock)],
+  ];
   async function doReboot() {
     const c = confirm;
     confirm = null;
@@ -83,6 +107,11 @@
     loadModes();
     const t = setInterval(loadModes, 5000);
     return () => clearInterval(t);
+  });
+  $effect(() => {
+    for (const u of others) {
+      if (u.mode === 'samsung-mtp' && u.comPort && !(u.comPort in at) && atBusy !== u.comPort) readAt(u.comPort);
+    }
   });
   // fastboot devices appear/disappear while the page is open
   $effect(() => {
@@ -302,6 +331,22 @@
         <p class="text-[13px] text-muted">{tr('Máy đang ở chế độ nạp cấp thấp của chip. Tool này chỉ nhận diện. Rút cáp và giữ nút nguồn lâu để thoát.')}</p>
       {:else}
         <p class="mb-2 text-[13px] text-muted">{tr('Máy đang ở chế độ truyền file, chưa bật gỡ lỗi USB. Bật Gỡ lỗi USB và chọn “Luôn cho phép” để xem đầy đủ thông tin.')}</p>
+        {#if u.comPort}
+          {@const a = at[u.comPort]}
+          {#if a && typeof a !== 'string'}
+            <dl class="mb-3 grid gap-x-8 gap-y-1.5 text-[13px] sm:grid-cols-2">
+              {#each atRows(a) as [k, val] (k)}
+                <div class="flex justify-between gap-3"><dt class="text-muted">{k}</dt><dd class="selectable text-right">{val}</dd></div>
+              {/each}
+            </dl>
+          {:else}
+            <p class="mb-2 text-[13px] {typeof a === 'string' ? 'text-danger' : 'text-muted'}">{typeof a === 'string' ? a : tr('Đang đọc thông tin qua cổng {port}…', { port: u.comPort })}</p>
+          {/if}
+          {#if a && typeof a !== 'string' && a.raw}
+            <details class="mb-3 text-[12px] text-muted"><summary class="cursor-pointer">{tr('Dữ liệu thô từ máy')}</summary><pre class="selectable mt-1 whitespace-pre-wrap break-all">{a.raw}</pre></details>
+          {/if}
+          <button class="btn mb-3" disabled={atBusy === u.comPort} onclick={() => readAt(u.comPort!)}><Icon name="refresh" size={14} /> {tr('Đọc lại')}</button>
+        {/if}
         {#each u.storages as st (st.name)}
           <div class="mb-2 text-[13px]">
             <div class="flex justify-between"><span>{st.name}</span><span class="text-muted">{fmtBytes(st.total - st.free)} / {fmtBytes(st.total)}</span></div>
