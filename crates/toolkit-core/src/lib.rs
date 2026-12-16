@@ -6,6 +6,8 @@ pub mod backup;
 pub mod blocklist;
 pub mod config;
 pub mod device;
+pub mod deviceinfo;
+pub mod fastboot;
 pub mod error;
 pub mod helper;
 pub mod icons;
@@ -14,6 +16,7 @@ pub mod platform_tools;
 pub mod scrcpy;
 pub mod firewall;
 pub mod uad;
+pub mod usbmodes;
 pub mod wifi;
 
 use std::{path::PathBuf, sync::Arc};

@@ -5,6 +5,7 @@
   import { app } from './lib/store.svelte';
   import type { Page } from './lib/types';
   import Icon from './lib/Icon.svelte';
+  import Device from './pages/Device.svelte';
   import Apps from './pages/Apps.svelte';
   import Ads from './pages/Ads.svelte';
   import Screen from './pages/Screen.svelte';
@@ -12,7 +13,8 @@
   import Backups from './pages/Backups.svelte';
   import Settings from './pages/Settings.svelte';
 
-  const NAV: { id: Page; label: string; icon: 'apps' | 'wifi' | 'archive' | 'settings' | 'shield' | 'monitor' }[] = $derived([
+  const NAV: { id: Page; label: string; icon: 'apps' | 'wifi' | 'archive' | 'settings' | 'shield' | 'monitor' | 'phone' }[] = $derived([
+    { id: 'device', label: tr('Thông tin máy'), icon: 'phone' },
     { id: 'apps', label: tr('Ứng dụng'), icon: 'apps' },
     { id: 'ads', label: tr('Xoá quảng cáo'), icon: 'shield' },
     { id: 'screen', label: tr('Phản chiếu'), icon: 'monitor' },
@@ -97,6 +99,7 @@
 
     <div class="min-h-0 flex-1">
       {#if app.page === 'apps'}<Apps />
+      {:else if app.page === 'device'}<Device />
       {:else if app.page === 'screen'}<Screen />
       {:else if app.page === 'ads'}<Ads />
       {:else if app.page === 'wifi'}<Wifi />

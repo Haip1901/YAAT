@@ -3,7 +3,7 @@ export type PkgKind = 'user' | 'system';
 export type PkgState = 'enabled' | 'disabled' | 'uninstalled';
 export type Action = 'uninstall' | 'disable' | 'enable' | 'restore';
 export type RestoreMode = 'bringback' | 'exact';
-export type Page = 'apps' | 'screen' | 'ads' | 'wifi' | 'backups' | 'settings';
+export type Page = 'device' | 'apps' | 'screen' | 'ads' | 'wifi' | 'backups' | 'settings';
 
 export interface Device {
   serial: string;
@@ -243,4 +243,31 @@ export interface DeviceInfo {
   model: string;
   width: number;
   height: number;
+}
+
+export interface Battery {
+  level: number | null; status: string | null; health: string | null; tempC: number | null;
+  voltageMv: number | null; plugged: string | null; cycleCount: number | null; healthPct: number | null;
+}
+export interface PhoneInfo {
+  brand: string | null; manufacturer: string | null; model: string | null; marketingName: string | null;
+  codename: string | null; android: string | null; sdk: number | null; securityPatch: string | null;
+  build: string | null; fingerprint: string | null; serial: string | null; baseband: string | null;
+  bootloader: string | null; region: string | null; abi: string | null; soc: string | null;
+  cpuCores: number | null; ramTotalMb: number | null; ramAvailMb: number | null;
+  storageTotal: number | null; storageUsed: number | null; screen: string | null; density: number | null;
+  refreshHz: number | null; battery: Battery; uptimeSecs: number | null; wifiIp: string | null;
+  operator: string | null; simState: string | null; bootloaderUnlocked: boolean | null;
+  verifiedBoot: string | null; rootHint: boolean; knoxTripped: boolean | null; encryption: string | null;
+  treble: boolean | null; abSlots: boolean | null;
+}
+export interface UsbStorage { name: string; total: number; free: number }
+export interface UsbDevice {
+  vid: string; pid: string; serial: string | null; name: string; vendor: string | null; mode: string; storages: UsbStorage[];
+}
+export interface FastbootInfo {
+  serial: string; product: string | null; variant: string | null; bootloader: string | null; baseband: string | null;
+  secure: boolean | null; unlocked: boolean | null; slot: string | null; slotCount: number | null;
+  userspace: boolean | null; maxDownload: string | null; batteryMv: string | null; hwRevision: string | null;
+  vars: [string, string][];
 }
