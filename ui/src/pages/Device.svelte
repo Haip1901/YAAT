@@ -331,6 +331,9 @@
         <p class="text-[13px] text-muted">{tr('Máy đang ở chế độ nạp cấp thấp của chip. Tool này chỉ nhận diện. Rút cáp và giữ nút nguồn lâu để thoát.')}</p>
       {:else}
         <p class="mb-2 text-[13px] text-muted">{tr('Máy đang ở chế độ truyền file, chưa bật gỡ lỗi USB. Bật Gỡ lỗi USB và chọn “Luôn cho phép” để xem đầy đủ thông tin.')}</p>
+        {#if !u.comPort && u.vid === '04e8'}
+          <p class="mb-2 text-[13px] text-danger">{tr('Không thấy cổng “SAMSUNG Mobile USB Modem” trong Device Manager. Cài Samsung USB Driver, mở khoá màn hình, chọn USB = Truyền file (MTP) rồi bấm Làm mới.')}</p>
+        {/if}
         {#if u.comPort}
           {@const a = at[u.comPort]}
           {#if a && typeof a !== 'string'}
