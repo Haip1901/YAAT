@@ -1,24 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3be6ad"/><stop offset="1" stop-color="#087f6b"/></linearGradient>
-    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#eafaf4"/><stop offset="1" stop-color="#bfe6da"/></linearGradient>
-    <filter id="sh" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feDropShadow dx="10" dy="22" stdDeviation="18" flood-color="#033d33" flood-opacity=".42"/></filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7af5cc"/><stop offset="1" stop-color="#1fbf98"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="gearg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb27a"/><stop offset="1" stop-color="#e2642f"/></linearGradient>
+    <linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16314a"/><stop offset="1" stop-color="#0c1c2e"/></linearGradient>
+    <filter id="sh" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#04493b" flood-opacity=".40"/></filter>
     <clipPath id="sq"><rect x="64" y="64" width="896" height="896" rx="214"/></clipPath>
   </defs>
   <rect x="64" y="64" width="896" height="896" rx="214" fill="url(#bg)"/>
-  <rect x="64" y="64" width="896" height="440" fill="url(#gloss)" clip-path="url(#sq)"/>
-  <g transform="translate(512 512) rotate(34) scale(.93) translate(-512 -520)">
-    <g filter="url(#sh)">
-      <rect x="372" y="160" width="280" height="270" rx="64" fill="#10253a"/>
-      <rect x="372" y="160" width="280" height="270" rx="64" fill="none" stroke="#2f5272" stroke-width="6"/>
-      <path d="M432 246 L496 296 L432 346" fill="none" stroke="#3be6ad" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M526 372 H592" stroke="#fff" stroke-width="38" stroke-linecap="round"/>
-    </g>
-    <g filter="url(#sh)" fill="none" stroke="url(#steel)" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M512 872 C 480 770, 352 560, 352 312" stroke-width="64"/>
-      <path d="M512 872 C 544 770, 672 560, 672 312" stroke-width="64"/>
-      <rect x="466" y="800" width="92" height="132" rx="46" fill="url(#steel)" stroke="none"/>
-    </g>
+  <rect x="64" y="64" width="896" height="420" fill="url(#gloss)" clip-path="url(#sq)"/>
+  <!-- gear (generic cog, rust-orange) peeking over the window -->
+  <g filter="url(#sh)">
+    <path d="M802.8 295.3 L806.4 310.8 L839.2 314.8 L839.2 345.2 L806.4 349.2 L801.6 368.2 L795.5 382.9 L819.6 405.4 L801.8 430.0 L772.9 414.0 L757.9 426.5 L744.2 434.8 L750.5 467.2 L721.7 476.6 L707.7 446.7 L688.1 448.0 L672.3 446.7 L658.3 476.6 L629.5 467.2 L635.8 434.8 L619.2 424.4 L607.1 414.0 L578.2 430.0 L560.4 405.4 L584.5 382.9 L577.2 364.7 L573.6 349.2 L540.8 345.2 L540.8 314.8 L573.6 310.8 L578.4 291.8 L584.5 277.1 L560.4 254.6 L578.2 230.0 L607.1 246.0 L622.1 233.5 L635.8 225.2 L629.5 192.8 L658.3 183.4 L672.3 213.3 L691.9 212.0 L707.7 213.3 L721.7 183.4 L750.5 192.8 L744.2 225.2 L760.8 235.6 L772.9 246.0 L801.8 230.0 L819.6 254.6 L795.5 277.1 Z" fill="url(#gearg)" stroke="#e2642f" stroke-width="6" stroke-linejoin="round"/>
+    <circle cx="690" cy="330" r="52" fill="#0c1c2e" opacity=".0"/>
   </g>
+  <!-- little robot (original) -->
+  <g filter="url(#sh)">
+    <line x1="400" y1="196" x2="400" y2="132" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="400" cy="124" r="22" fill="#ffd166"/>
+    <rect x="312" y="186" width="176" height="190" rx="58" fill="#fff"/>
+    <rect x="336" y="222" width="128" height="76" rx="34" fill="#10253a"/>
+    <circle cx="374" cy="258" r="13" fill="#7af5cc"/><circle cx="426" cy="258" r="13" fill="#7af5cc"/>
+    <rect x="288" y="262" width="26" height="46" rx="13" fill="#e6fbf3"/><rect x="486" y="262" width="26" height="46" rx="13" fill="#e6fbf3"/>
+  </g>
+  <!-- terminal window -->
+  <g filter="url(#sh)">
+    <rect x="176" y="340" width="672" height="500" rx="64" fill="url(#win)"/>
+    <rect x="176" y="340" width="672" height="500" rx="64" fill="none" stroke="#2f5272" stroke-width="6"/>
+    <circle cx="246" cy="394" r="16" fill="#ff7a7a"/><circle cx="294" cy="394" r="16" fill="#ffd166"/><circle cx="342" cy="394" r="16" fill="#7af5cc"/>
+    <path d="M258 540 L384 628 L258 716" fill="none" stroke="#7af5cc" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M440 752 H620" stroke="#fff" stroke-width="56" stroke-linecap="round"/>
+  </g>
+  <!-- robot hands on the window edge -->
+  <rect x="338" y="322" width="52" height="34" rx="17" fill="#fff"/><rect x="410" y="322" width="52" height="34" rx="17" fill="#fff"/>
 </svg>
