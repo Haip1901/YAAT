@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.png" width="120" alt="YAAT" /></p>
+
 # YAAT — Yet Another Android Toolkit
 
 Tác giả: [Haip1901](https://github.com/Haip1901) · Repo: https://github.com/Haip1901/YAAT

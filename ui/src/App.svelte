@@ -37,7 +37,7 @@
 <div class="flex h-full">
   <nav class="flex w-[212px] shrink-0 flex-col gap-1 border-r border-border bg-surface px-3 py-4">
     <div class="mb-4 flex items-center gap-2 px-2 text-[15px] font-semibold">
-      <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-accent-fg">›_</span>YAAT
+      <img src="/icon.svg" alt="" class="h-8 w-8" draggable="false" />YAAT
     </div>
     {#each MAIN_NAV as n (n.id)}
       <button
