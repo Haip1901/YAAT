@@ -1,42 +1,120 @@
-<p align="center"><img src="assets/icon.png" width="120" alt="YAAT" /></p>
+<div align="center">
 
-# YAAT — Yet Another Android Toolkit
+<img src="assets/icon.png" width="128" alt="YAAT" />
 
-Tác giả: [Haip1901](https://github.com/Haip1901) · Repo: https://github.com/Haip1901/YAAT
+# YAAT
 
-Công cụ Windows nhẹ, nhanh để quản lý điện thoại Android qua ADB — thay cho UAD-ng GUI + scrcpy GUI trong một app.
-Rust (lõi) + Tauri v2 + Svelte 5 + Tailwind v4. Giao diện tiếng Việt / English, hỗ trợ màu nhấn và Monet.
+### Yet Another Android Toolkit
 
-## Tính năng
-- **Thông tin thiết bị**: model, Android, chip, RAM, bộ nhớ, màn hình, pin (sức khoẻ, số lần sạc nếu máy cho đọc), bootloader, ảnh màn hình; nhận diện máy ở chế độ Fastboot (đọc `getvar`), Samsung Download mode, MTP, EDL/BROM. Chỉ đọc, không flash.
-- **Ứng dụng**: danh sách app kèm icon và tên thật, nhãn an toàn theo [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (Safe / Advanced / Expert / Danger), gỡ / tắt / bật / khôi phục, tìm kiếm, tự sao lưu trước khi đổi. Có nút **Gỡ rác nhanh** theo hãng (Chung, Samsung, Xiaomi/POCO, Oppo/Realme/OnePlus, Google): chỉ gom app rác ít ai dùng, bạn xem lại rồi mới xác nhận.
-- **Xoá quảng cáo**: quét app đội lốt dọn rác / tăng tốc / diệt virus, app tên giả, popup nền hung hãn; database cá nhân + whitelist; luôn xác nhận trước khi xoá (tạm tắt → kiểm tra → xoá).
-- **Phản chiếu màn hình**: scrcpy tự tải và cập nhật, độ phân giải theo cạnh ngắn, codec, FPS, bitrate, âm thanh (kể cả giữ tiếng game trên máy + thu về PC), cấu hình nhanh, ghi hình.
-- **Wi-Fi ADB**: ghép nối bằng mã QR, mã 6 số (tự dò máy), tcpip bằng cáp, tự kết nối lại, chẩn đoán.
-- **Backup**: lưu / khôi phục trạng thái ứng dụng.
-- Tự kiểm tra bản mới của YAAT trên GitHub mỗi lần mở app (tắt được trong Cài đặt), bấm là tải và chạy bộ cài.
-- Tự tải và cập nhật platform-tools; sửa tường lửa Windows (chỉ thêm luật cho phép, không tắt tường lửa).
+A fast, lightweight Windows app to debloat, mirror, inspect and connect Android phones over ADB.
+One small app instead of UAD-ng GUI + scrcpy GUI + a pile of scripts.
 
-## Chạy thử (Windows)
-1. Cài [Rust](https://rustup.rs), [Node.js 20+](https://nodejs.org), Microsoft C++ Build Tools, WebView2 (có sẵn trên Win 10/11).
-2. Trong thư mục dự án:
-   ```
-   npm install
-   npm run dev        # chế độ phát triển (Rust tự rebuild)
-   npm run build      # bộ cài .exe trong target\release\bundle\nsis
-   ```
-adb và scrcpy được app tự tải; có thể chỉ đường dẫn riêng trong Cài đặt.
+[![Release](https://img.shields.io/github/v/release/Haip1901/YAAT?style=for-the-badge&color=4fe8b8&labelColor=12283e)](https://github.com/Haip1901/YAAT/releases/latest)
+[![License](https://img.shields.io/badge/license-GPL--3.0-4fe8b8?style=for-the-badge&labelColor=12283e)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4fe8b8?style=for-the-badge&labelColor=12283e)](#install)
+[![Built with](https://img.shields.io/badge/Rust%20%C2%B7%20Tauri%20v2%20%C2%B7%20Svelte%205-f08a4b?style=for-the-badge&labelColor=12283e)](#development)
 
-## Xem giao diện không cần điện thoại
-`npm --prefix ui install && npm --prefix ui run dev` rồi mở http://localhost:5173 (dữ liệu giả).
+**English** · [Tiếng Việt](README.vi.md)
 
-## Phát triển
-- Kiến trúc và quy tắc: [`AGENTS.md`](AGENTS.md). Icon cần `helper.dex` (xem [`helper/README.md`](helper/README.md)).
-- Kiểm tra: `cargo test --workspace`, `npm --prefix ui run check`, `npm --prefix ui run build`.
-- Mọi chuỗi giao diện dùng `tr()`; thêm bản tiếng Anh vào `ui/src/lib/en.ts`.
-- GitHub Actions (`.github/workflows/build.yml`) build helper + bộ cài; đẩy tag `v*` (ví dụ `v1.0.0`) để tạo bản phát hành; bộ cài `.exe` đính kèm release là thứ tính năng tự cập nhật tải về.
+</div>
 
-## Giấy phép
-GPL-3.0-or-later (xem [`LICENSE`](LICENSE)). Danh sách gói `uad_lists.json` lấy từ UAD-ng (GPL-3.0). scrcpy (Apache-2.0) và platform-tools (Google) được tải về lúc chạy, không đóng gói kèm.
+<br />
 
-Chưa kiểm chứng đầy đủ trên mọi máy: bộ quét quảng cáo và một số thông báo lỗi còn đang được chỉnh theo thực tế.
+<p align="center">
+  <img src="docs/screenshots/device-info.png" width="49%" alt="Device info" />
+  <img src="docs/screenshots/apps.png" width="49%" alt="Apps and Quick debloat" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/mirror.png" width="49%" alt="Screen mirroring with scrcpy" />
+  <img src="docs/screenshots/wifi-adb.png" width="49%" alt="Wi-Fi ADB pairing" />
+</p>
+
+## Highlights
+
+- **Small and quick.** Rust core + Tauri, no Electron.
+- **Safe by design.** Every destructive action is previewed and confirmed. Debloat is reversible (`pm uninstall --user 0`, restore any time).
+- **Made for new and old phones.** Developed against real phones from Android 10 up to Android 16 (Xiaomi / POCO, Samsung, Realme).
+- **Self-maintaining.** Downloads and updates `platform-tools` and `scrcpy` by itself, checks GitHub for new YAAT releases on launch.
+- **English / Tiếng Việt**, accent colors and Material You (Monet) theming.
+
+## Features
+
+### Device info
+Model, Android version and security patch, chip, RAM, storage, display, battery (health, temperature, voltage, charge cycles when the phone exposes them), bootloader state, live screenshot, reboot to Recovery / Bootloader.
+Also recognizes phones that are **not** in ADB mode, read-only:
+- **Fastboot** — reads `getvar` values.
+- **Samsung MTP** — IMEI, serial, AP / BL / CP / CSC versions, lock status, via the Samsung modem COM port (`AT+DEVCONINFO` only).
+- **Samsung Download mode, Qualcomm EDL, MediaTek BROM** — detection only.
+
+> YAAT never flashes, unlocks or erases anything.
+
+### Apps
+Installed apps with real names and icons, plus the safety rating from [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation): **Safe / Advanced / Expert / Danger**.
+Uninstall, disable, enable and restore, search, automatic backup before changes.
+
+**Quick debloat** buttons per brand — Common, Samsung, Xiaomi / POCO, Oppo / Realme / OnePlus, Google. Each one only collects rarely used junk (ads, telemetry, promo apps) that is actually installed on the phone. You review the list before anything is removed.
+
+### Remove ads
+Finds apps disguised as cleaners / boosters / antivirus, fake-named apps and aggressive background popups. Live popup monitor, your own database and whitelist. Always asks for confirmation (disable → verify → remove).
+
+### Mirror
+scrcpy front end with presets (Balanced, Gaming, High quality, Wi-Fi saver): resolution by short side, codec (H.264 / H.265 / AV1), FPS, bitrate, audio routing (including keeping game sound on the phone while capturing it on the PC), recording.
+
+### Wi-Fi ADB
+Pair with **QR code**, with the **6-digit pairing code** (auto-detects the phone), or enable `tcpip` with a cable. Auto-reconnect and diagnostics.
+
+### Backup
+Save and restore your app state.
+
+### Settings
+Language, accent color / Monet, tool paths, Windows Firewall fix (only adds allow rules, never turns the firewall off), automatic update check.
+
+## Install
+
+1. Download the latest `YAAT_x.y.z_x64-setup.exe` from [**Releases**](https://github.com/Haip1901/YAAT/releases/latest).
+2. Run it. Windows SmartScreen may warn because the installer is not code-signed: click **More info → Run anyway**.
+3. Plug in a phone with **USB debugging** enabled (or pair over Wi-Fi), and open YAAT.
+
+`adb` and `scrcpy` are downloaded automatically on first run. You can point to your own copies in **Settings**.
+
+YAAT checks for a newer release when it starts and can download and run the installer for you (can be turned off in **Settings**).
+
+## Development
+
+Requirements: [Rust](https://rustup.rs), [Node.js 20+](https://nodejs.org), Microsoft C++ Build Tools, WebView2.
+
+```bash
+npm install
+npm run dev        # development mode, Rust rebuilds automatically
+npm run build      # installer in target\release\bundle\nsis
+```
+
+Preview the UI in a browser with mock data (no phone needed):
+
+```bash
+npm --prefix ui install
+npm --prefix ui run dev    # http://localhost:5173
+```
+
+Checks:
+
+```bash
+cargo test --workspace
+npm --prefix ui run check
+npm --prefix ui run build
+```
+
+Layout: `crates/toolkit-core` (logic and tests) · `src-tauri` (thin commands) · `ui` (Svelte 5 + Tailwind v4). Architecture and rules live in [`AGENTS.md`](AGENTS.md); the icon helper is described in [`helper/README.md`](helper/README.md).
+All UI strings go through `tr()`; add the English text to `ui/src/lib/en.ts`.
+
+Releases are built by GitHub Actions: push a tag such as `v1.0.1` and the installer is attached to a new release (the app's auto-update downloads that installer).
+
+## Status
+
+YAAT is at **v1.0.0** and is developed on real phones, but not every model and Android skin has been tested. The ad scanner and some Samsung / fastboot readouts are still being tuned. Bug reports with the phone model and Android version are very welcome.
+
+## Credits and license
+
+[GPL-3.0-or-later](LICENSE). Package lists (`uad_lists.json`) come from [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (GPL-3.0). [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0) and Android platform-tools (Google) are downloaded at runtime, not bundled.
+
+<div align="center"><sub>Made by <a href="https://github.com/Haip1901">Haip1901</a></sub></div>
