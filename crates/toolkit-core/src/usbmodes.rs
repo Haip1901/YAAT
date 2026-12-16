@@ -155,6 +155,13 @@ const SCRIPT: &str = r#"
 $ErrorActionPreference='SilentlyContinue'
 Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_*' } | ForEach-Object { "PNP|$($_.InstanceId)|$($_.FriendlyName)|$($_.Class)|$($_.Manufacturer)|$($_.Status)" }
 Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID -like 'USB\VID_04E8*' -and $_.Name -match '\((COM\d+)\)' } | ForEach-Object { "COM|$($matches[1])|$($_.Name)|$($_.PNPDeviceID)" }
+Get-CimInstance Win32_POTSModem | Where-Object { $_.PNPDeviceID -like 'USB\VID_04E8*' -and $_.AttachedTo -match '^COM\d+$' } | ForEach-Object { "COM|$($_.AttachedTo)|$($_.Name)|$($_.PNPDeviceID)" }
+Get-CimInstance Win32_SerialPort | Where-Object { $_.PNPDeviceID -like 'USB\VID_04E8*' } | ForEach-Object { "COM|$($_.DeviceID)|$($_.Name)|$($_.PNPDeviceID)" }
+Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID -like 'USB\VID_04E8*' -and $_.Name -match 'Modem' } | ForEach-Object {
+  $k = Get-ItemProperty -Path ('HKLM:\SYSTEM\CurrentControlSet\Enum\' + $_.PNPDeviceID + '\Device Parameters')
+  $pn = $k.PortName; if (-not $pn) { $pn = $k.AttachedTo }
+  if ($pn -match '^COM\d+$') { "COM|$pn|$($_.Name)|$($_.PNPDeviceID)" }
+}
 try {
   $sh = New-Object -ComObject Shell.Application
   foreach ($d in $sh.NameSpace(17).Items()) {
