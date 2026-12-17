@@ -563,5 +563,9 @@ export const EN: Record<string, string> = {
  "Quảng cáo màn hình khoá, telemetry, Video/Music/Game Center, Quick Apps.": "Lock-screen ads, telemetry, Video/Music/Game Center, Quick Apps.",
  "Google TV, YT Music, Podcasts, News, Meet/Duo (nếu bạn không dùng).": "Google TV, YT Music, Podcasts, News, Meet/Duo (if you don't use them).",
  "Gỡ rác nhanh:": "Quick debloat:",
- "Chỉ liệt kê app rác ít ai dùng, bạn xem lại danh sách rồi mới xác nhận.": "Only rarely used junk apps; you review the list before confirming."
+ "Chỉ liệt kê app rác ít ai dùng, bạn xem lại danh sách rồi mới xác nhận.": "Only rarely used junk apps; you review the list before confirming.",
+ "Sao chép DB để gửi PR": "Copy DB for a PR",
+ "Sao chép JSON các gói trong DB cá nhân (chưa có trong DB chung) để gửi pull request": "Copy the JSON of packages in your personal DB (not yet in the shared DB) to submit as a pull request",
+ "Có trong database YAAT Ads DB": "Listed in the YAAT Ads DB database",
+ "Có trong database My Ads DB": "Listed in your My Ads DB database"
 };

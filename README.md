@@ -6,15 +6,15 @@
 
 ### Yet Another Android Toolkit
 
-A fast, lightweight Windows app to debloat, mirror, inspect and connect Android phones over ADB.
-One small app instead of UAD-ng GUI + scrcpy GUI + a pile of scripts.
+App Windows nhẹ và nhanh để debloat, mirror, xem thông tin và kết nối điện thoại Android qua ADB.
+Một app nhỏ thay cho UAD-ng GUI + scrcpy GUI + một đống script.
 
 [![Release](https://img.shields.io/github/v/release/Haip1901/YAAT?style=for-the-badge&color=4fe8b8&labelColor=12283e)](https://github.com/Haip1901/YAAT/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0-4fe8b8?style=for-the-badge&labelColor=12283e)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4fe8b8?style=for-the-badge&labelColor=12283e)](#install)
-[![Built with](https://img.shields.io/badge/Rust%20%C2%B7%20Tauri%20v2%20%C2%B7%20Svelte%205-f08a4b?style=for-the-badge&labelColor=12283e)](#development)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4fe8b8?style=for-the-badge&labelColor=12283e)](#cài-đặt)
+[![Built with](https://img.shields.io/badge/Rust%20%C2%B7%20Tauri%20v2%20%C2%B7%20Svelte%205-f08a4b?style=for-the-badge&labelColor=12283e)](#phát-triển)
 
-**English** · [Tiếng Việt](README.vi.md)
+[English](README.en.md) · **Tiếng Việt**
 
 </div>
 
@@ -22,81 +22,81 @@ One small app instead of UAD-ng GUI + scrcpy GUI + a pile of scripts.
 
 <p align="center">
   <img src="docs/screenshots/device-info.png" width="49%" alt="Device info" />
-  <img src="docs/screenshots/apps.png" width="49%" alt="Apps and Quick debloat" />
+  <img src="docs/screenshots/apps.png" width="49%" alt="Apps và Quick debloat" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/mirror.png" width="49%" alt="Screen mirroring with scrcpy" />
-  <img src="docs/screenshots/wifi-adb.png" width="49%" alt="Wi-Fi ADB pairing" />
+  <img src="docs/screenshots/mirror.png" width="49%" alt="Mirror màn hình bằng scrcpy" />
+  <img src="docs/screenshots/wifi-adb.png" width="49%" alt="Ghép nối Wi-Fi ADB" />
 </p>
 
-## Highlights
+## Điểm nổi bật
 
-- **Small and quick.** Rust core + Tauri, no Electron.
-- **Safe by design.** Every destructive action is previewed and confirmed. Debloat is reversible (`pm uninstall --user 0`, restore any time).
-- **Made for new and old phones.** Developed against real phones from Android 10 up to Android 16 (Xiaomi / POCO, Samsung, Realme).
-- **Self-maintaining.** Downloads and updates `platform-tools` and `scrcpy` by itself, checks GitHub for new YAAT releases on launch.
-- **English / Tiếng Việt**, accent colors and Material You (Monet) theming.
+- **Nhẹ và nhanh.** Lõi Rust + Tauri, không Electron.
+- **An toàn.** Mọi thao tác xoá đều xem trước và xác nhận. Debloat khôi phục được (`pm uninstall --user 0`).
+- **Cho cả máy cũ lẫn mới.** Phát triển trên máy thật từ Android 10 đến Android 16 (Xiaomi / POCO, Samsung, Realme).
+- **Tự bảo trì.** Tự tải và cập nhật `platform-tools`, `scrcpy`; mỗi lần mở app tự kiểm tra bản YAAT mới trên GitHub.
+- **English / Tiếng Việt**, màu nhấn và theme Material You (Monet).
 
-## Features
+## Tính năng
 
 ### Device info
-Model, Android version and security patch, chip, RAM, storage, display, battery (health, temperature, voltage, charge cycles when the phone exposes them), bootloader state, live screenshot, reboot to Recovery / Bootloader.
-Also recognizes phones that are **not** in ADB mode, read-only:
-- **Fastboot** — reads `getvar` values.
-- **Samsung MTP** — IMEI, serial, AP / BL / CP / CSC versions, lock status, via the Samsung modem COM port (`AT+DEVCONINFO` only).
-- **Samsung Download mode, Qualcomm EDL, MediaTek BROM** — detection only.
+Model, Android version, security patch, chip, RAM, storage, display, battery (health, temperature, voltage, charge cycles nếu máy cho đọc), bootloader, screenshot trực tiếp, reboot vào Recovery / Bootloader.
+Nhận diện cả máy **không** ở chế độ ADB, chỉ đọc:
+- **Fastboot** — đọc giá trị `getvar`.
+- **Samsung MTP** — IMEI, serial, version AP / BL / CP / CSC, lock status, qua cổng COM modem của Samsung (chỉ gửi `AT+DEVCONINFO`).
+- **Samsung Download mode, Qualcomm EDL, MediaTek BROM** — chỉ nhận diện.
 
-> YAAT never flashes, unlocks or erases anything.
+> YAAT không flash, không unlock, không erase bất cứ thứ gì.
 
 ### Apps
-Installed apps with real names and icons, plus the safety rating from [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation): **Safe / Advanced / Expert / Danger**.
-Uninstall, disable, enable and restore, search, automatic backup before changes.
+Danh sách app kèm icon và tên thật, nhãn an toàn theo [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation): **Safe / Advanced / Expert / Danger**.
+Uninstall, disable, enable, restore, tìm kiếm, tự backup trước khi đổi.
 
-**Quick debloat** buttons per brand — Common, Samsung, Xiaomi / POCO, Oppo / Realme / OnePlus, Google. Each one only collects rarely used junk (ads, telemetry, promo apps) that is actually installed on the phone. You review the list before anything is removed.
+Các nút **Quick debloat** theo hãng — Common, Samsung, Xiaomi / POCO, Oppo / Realme / OnePlus, Google. Mỗi nút chỉ gom app rác ít ai dùng (ads, telemetry, promo) đang có thật trên máy. Bạn xem lại danh sách rồi mới xác nhận.
 
 ### Remove ads
-Finds apps disguised as cleaners / boosters / antivirus, fake-named apps and aggressive background popups. Live popup monitor, your own database and whitelist. Always asks for confirmation (disable → verify → remove).
+Tìm app đội lốt cleaner / booster / antivirus, app tên giả và popup nền hung hãn. Có monitor popup trực tiếp, whitelist cá nhân và **YAAT Ads DB** — database chung nằm ngay trong source (`data/ads-db.json`), ai cũng đóng góp được qua pull request. Package có trong DB luôn được đánh dấu và chọn sẵn; vẫn luôn hỏi xác nhận trước khi xoá. Xem [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Mirror
-scrcpy front end with presets (Balanced, Gaming, High quality, Wi-Fi saver): resolution by short side, codec (H.264 / H.265 / AV1), FPS, bitrate, audio routing (including keeping game sound on the phone while capturing it on the PC), recording.
+Giao diện cho scrcpy với preset (Balanced, Gaming, High quality, Wi-Fi saver): độ phân giải theo cạnh ngắn, codec (H.264 / H.265 / AV1), FPS, bitrate, audio routing (kể cả giữ tiếng game trên máy trong khi thu về PC), recording.
 
 ### Wi-Fi ADB
-Pair with **QR code**, with the **6-digit pairing code** (auto-detects the phone), or enable `tcpip` with a cable. Auto-reconnect and diagnostics.
+Pair bằng **QR code**, bằng **mã 6 số** (tự dò máy), hoặc bật `tcpip` bằng cáp. Tự reconnect và có diagnostics.
 
 ### Backup
-Save and restore your app state.
+Lưu và khôi phục trạng thái app.
 
 ### Settings
-Language, accent color / Monet, tool paths, Windows Firewall fix (only adds allow rules, never turns the firewall off), automatic update check.
+Ngôn ngữ, màu nhấn / Monet, đường dẫn tool, sửa Windows Firewall (chỉ thêm luật cho phép, không bao giờ tắt firewall), tự kiểm tra cập nhật.
 
-## Install
+## Cài đặt
 
-1. Download the latest `YAAT_x.y.z_x64-setup.exe` from [**Releases**](https://github.com/Haip1901/YAAT/releases/latest).
-2. Run it. Windows SmartScreen may warn because the installer is not code-signed: click **More info → Run anyway**.
-3. Plug in a phone with **USB debugging** enabled (or pair over Wi-Fi), and open YAAT.
+1. Tải `YAAT_x.y.z_x64-setup.exe` mới nhất ở [**Releases**](https://github.com/Haip1901/YAAT/releases/latest).
+2. Chạy file. Windows SmartScreen có thể cảnh báo vì bộ cài chưa ký số: bấm **More info → Run anyway**.
+3. Cắm điện thoại đã bật **USB debugging** (hoặc pair qua Wi-Fi) rồi mở YAAT.
 
-`adb` and `scrcpy` are downloaded automatically on first run. You can point to your own copies in **Settings**.
+`adb` và `scrcpy` được tự tải ở lần chạy đầu. Có thể trỏ tới bản của bạn trong **Settings**.
 
-YAAT checks for a newer release when it starts and can download and run the installer for you (can be turned off in **Settings**).
+Khi mở, YAAT kiểm tra bản mới và có thể tự tải rồi chạy bộ cài (tắt được trong **Settings**).
 
-## Development
+## Phát triển
 
-Requirements: [Rust](https://rustup.rs), [Node.js 20+](https://nodejs.org), Microsoft C++ Build Tools, WebView2.
+Cần: [Rust](https://rustup.rs), [Node.js 20+](https://nodejs.org), Microsoft C++ Build Tools, WebView2.
 
 ```bash
 npm install
-npm run dev        # development mode, Rust rebuilds automatically
-npm run build      # installer in target\release\bundle\nsis
+npm run dev        # development mode, Rust tự rebuild
+npm run build      # installer trong target\release\bundle\nsis
 ```
 
-Preview the UI in a browser with mock data (no phone needed):
+Xem giao diện trên trình duyệt với dữ liệu giả (không cần điện thoại):
 
 ```bash
 npm --prefix ui install
 npm --prefix ui run dev    # http://localhost:5173
 ```
 
-Checks:
+Kiểm tra:
 
 ```bash
 cargo test --workspace
@@ -104,17 +104,17 @@ npm --prefix ui run check
 npm --prefix ui run build
 ```
 
-Layout: `crates/toolkit-core` (logic and tests) · `src-tauri` (thin commands) · `ui` (Svelte 5 + Tailwind v4). Architecture and rules live in [`AGENTS.md`](AGENTS.md); the icon helper is described in [`helper/README.md`](helper/README.md).
-All UI strings go through `tr()`; add the English text to `ui/src/lib/en.ts`.
+Cấu trúc: `crates/toolkit-core` (logic và test) · `src-tauri` (command mỏng) · `ui` (Svelte 5 + Tailwind v4). Kiến trúc và quy tắc ở [`AGENTS.md`](AGENTS.md); phần helper icon ở [`helper/README.md`](helper/README.md).
+Mọi chuỗi giao diện đi qua `tr()`; thêm bản tiếng Anh vào `ui/src/lib/en.ts`.
 
-Releases are built by GitHub Actions: push a tag such as `v1.0.1` and the installer is attached to a new release (the app's auto-update downloads that installer).
+Release do GitHub Actions build: đẩy tag như `v1.0.1` là bộ cài được đính vào release mới (tính năng tự cập nhật của app tải đúng bộ cài này).
 
-## Status
+## Tình trạng
 
-YAAT is at **v1.0.0** and is developed on real phones, but not every model and Android skin has been tested. The ad scanner and some Samsung / fastboot readouts are still being tuned. Bug reports with the phone model and Android version are very welcome.
+YAAT đang ở **v1.0.0**, phát triển trên máy thật nhưng chưa thử hết mọi model và Android skin. Bộ quét quảng cáo và vài phần đọc Samsung / fastboot vẫn đang chỉnh. Báo lỗi kèm model máy và Android version rất được hoan nghênh.
 
-## Credits and license
+## Credits và giấy phép
 
-[GPL-3.0-or-later](LICENSE). Package lists (`uad_lists.json`) come from [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (GPL-3.0). [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0) and Android platform-tools (Google) are downloaded at runtime, not bundled.
+[GPL-3.0-or-later](LICENSE). Danh sách gói (`uad_lists.json`) lấy từ [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (GPL-3.0). [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0) và Android platform-tools (Google) được tải lúc chạy, không đóng gói kèm.
 
 <div align="center"><sub>Made by <a href="https://github.com/Haip1901">Haip1901</a></sub></div>

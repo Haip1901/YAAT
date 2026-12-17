@@ -151,7 +151,7 @@ pub fn parse_scan(text: &str) -> Vec<UsbDevice> {
 }
 
 #[cfg(windows)]
-const SCRIPT: &str = r#"
+const SCRIPT_BASE: &str = r#"
 $ErrorActionPreference='SilentlyContinue'
 Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_*' } | ForEach-Object { "PNP|$($_.InstanceId)|$($_.FriendlyName)|$($_.Class)|$($_.Manufacturer)|$($_.Status)" }
 Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID -like 'USB\VID_04E8*' -and $_.Name -match '\((COM\d+)\)' } | ForEach-Object { "COM|$($matches[1])|$($_.Name)|$($_.PNPDeviceID)" }
@@ -162,6 +162,12 @@ Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID -like 'USB\VID_0
   $pn = $k.PortName; if (-not $pn) { $pn = $k.AttachedTo }
   if ($pn -match '^COM\d+$') { "COM|$pn|$($_.Name)|$($_.PNPDeviceID)" }
 }
+"#;
+
+/// Reading MTP storage opens a Shell/MTP session on the phone, so it only runs when asked for.
+#[cfg(windows)]
+const SCRIPT_STORAGE: &str = r#"
+$ErrorActionPreference='SilentlyContinue'
 try {
   $sh = New-Object -ComObject Shell.Application
   foreach ($d in $sh.NameSpace(17).Items()) {
@@ -173,12 +179,13 @@ try {
 } catch {}
 "#;
 
-pub fn scan_blocking() -> Result<Vec<UsbDevice>> {
+pub fn scan_blocking(with_storage: bool) -> Result<Vec<UsbDevice>> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let script = if with_storage { format!("{SCRIPT_BASE}\n{SCRIPT_STORAGE}") } else { SCRIPT_BASE.to_string() };
         let out = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT])
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
             .creation_flags(0x0800_0000)
             .output()
             .map_err(|e| Error::other(format!("Không chạy được PowerShell: {e}")))?;
@@ -186,13 +193,13 @@ pub fn scan_blocking() -> Result<Vec<UsbDevice>> {
     }
     #[cfg(not(windows))]
     {
-        let _ = Error::Cancelled;
+        let _ = (Error::Cancelled, with_storage);
         Ok(Vec::new())
     }
 }
 
-pub async fn scan() -> Result<Vec<UsbDevice>> {
-    tokio::task::spawn_blocking(scan_blocking).await.map_err(|e| Error::other(e.to_string()))?
+pub async fn scan(with_storage: bool) -> Result<Vec<UsbDevice>> {
+    tokio::task::spawn_blocking(move || scan_blocking(with_storage)).await.map_err(|e| Error::other(e.to_string()))?
 }
 
 #[cfg(test)]

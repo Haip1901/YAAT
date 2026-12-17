@@ -455,11 +455,13 @@ pub struct DbInfo {
     name: &'static str,
     path: String,
     count: usize,
+    community: usize,
+    community_name: &'static str,
     allow: Vec<String>,
 }
 
 fn db_info(tk: &toolkit_core::Toolkit) -> DbInfo {
-    DbInfo { name: toolkit_core::blocklist::DB_NAME, path: tk.blocklist.path().display().to_string(), count: tk.blocklist.len(), allow: tk.blocklist.allow_list() }
+    DbInfo { name: toolkit_core::blocklist::DB_NAME, path: tk.blocklist.path().display().to_string(), count: tk.blocklist.len(), community: tk.blocklist.community_len(), community_name: toolkit_core::blocklist::COMMUNITY_NAME, allow: tk.blocklist.allow_list() }
 }
 
 #[tauri::command]
@@ -532,6 +534,11 @@ pub fn ads_allow_remove(state: St<'_>, entry: String) -> Result<DbInfo> {
 #[tauri::command]
 pub fn ads_db_info(state: St<'_>) -> DbInfo {
     db_info(&state.tk)
+}
+
+#[tauri::command]
+pub fn ads_db_export(state: St<'_>) -> String {
+    state.tk.blocklist.export_json()
 }
 
 #[tauri::command]
@@ -886,8 +893,8 @@ pub async fn phone_reboot(state: St<'_>, serial: String, mode: String) -> Result
 }
 
 #[tauri::command]
-pub async fn usb_modes() -> Result<Vec<toolkit_core::usbmodes::UsbDevice>> {
-    toolkit_core::usbmodes::scan().await
+pub async fn usb_modes(with_storage: Option<bool>) -> Result<Vec<toolkit_core::usbmodes::UsbDevice>> {
+    toolkit_core::usbmodes::scan(with_storage.unwrap_or(false)).await
 }
 
 #[tauri::command]

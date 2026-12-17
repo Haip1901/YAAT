@@ -1,3 +1,4 @@
+import { pruneCache } from './devcache.svelte';
 import { tr } from './i18n.svelte';
 import { api, on, errText } from './api';
 import { applyAccent } from './theme';
@@ -114,6 +115,7 @@ class Store {
 
   setDevices(list: Device[]) {
     this.devices = list;
+    pruneCache({ adb: list.filter((d) => d.state === 'device').map((d) => d.serial) });
     const ready = list.filter((d) => d.state === 'device');
     if (!this.serial || !ready.some((d) => d.serial === this.serial)) {
       const pick = ready.find((d) => d.serial === this.config.lastSerial) ?? ready[0];

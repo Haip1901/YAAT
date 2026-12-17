@@ -147,12 +147,16 @@ export interface ScanReport {
   warnings: string[];
   dbName: string;
   dbCount: number;
+  communityCount: number;
+  communityName: string;
 }
 
 export interface DbInfo {
   name: string;
   path: string;
   count: number;
+  community: number;
+  communityName: string;
   allow: string[];
 }
 

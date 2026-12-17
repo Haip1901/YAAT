@@ -71,7 +71,7 @@ let suspects: Suspect[] = [
   { package: 'com.wifi.booster.pro9', name: 'Wifi Booster', level: 'high', score: 95, state: 'enabled', versionName: '1.2', targetSdk: 22, installer: null, hasLauncher: true, inDb: false, hasIcon: false,
     reasons: [{ text: 'Tự bật cửa sổ từ nền 4 lần trong nhật ký', points: 25 }, { text: 'targetSdk 22 (Android 5 trở xuống), cố tình né giới hạn mới', points: 30 }, { text: 'Được phép vẽ đè lên app khác', points: 20 }, { text: 'Chứa thành phần SDK quảng cáo', points: 10 }, { text: 'Cài ngoài cửa hàng ứng dụng', points: 10 }] },
   { package: 'com.known.toxic', name: 'Super Cleaner', level: 'high', score: 100, state: 'enabled', versionName: '3.0', targetSdk: 28, installer: 'com.android.vending', hasLauncher: true, inDb: true, hasIcon: false,
-    reasons: [{ text: 'Có trong database Hai Ads DB của bạn', points: 100 }] },
+    reasons: [{ text: 'Có trong database YAAT Ads DB', points: 100 }] },
   { package: 'com.system.update.svc', name: 'System Update', level: 'medium', score: 58, state: 'enabled', versionName: '1.0', targetSdk: 24, installer: null, hasLauncher: false, inDb: false, hasIcon: false,
     reasons: [{ text: 'Tên giống “system update” nhưng gói không phải của app thật', points: 35 }, { text: 'Không có icon trên màn hình chính', points: 25 }] },
   { package: 'com.old.flashlight', name: 'Flashlight', level: 'low', score: 33, state: 'enabled', versionName: '2.1', targetSdk: 25, installer: 'com.android.vending', hasLauncher: true, inDb: false, hasIcon: false,
@@ -79,7 +79,7 @@ let suspects: Suspect[] = [
 ];
 let dbCount = 3;
 let allow: string[] = ['com.mycorp.'];
-const dbi = () => ({ name: 'Hai Ads DB', path: 'C:\\Users\\you\\AppData\\Roaming\\com.yaat.app\\hai-ads.json', count: dbCount, allow });
+const dbi = () => ({ name: 'My Ads DB', community: 12, communityName: 'YAAT Ads DB', path: 'C:\\Users\\you\\AppData\\Roaming\\com.yaat.app\\hai-ads.json', count: dbCount, allow });
 let fwOk = false;
 let scrcpyOpts: any = { shortSide: 0, codec: 'h264', bitrateMbps: 16, maxFps: 60, rotation: 'auto', renderer: 'auto', audio: true, audioSource: 'output', audioDup: 'off', hwdec: 'auto', audioCodec: 'opus', audioBufferMs: 0, videoBufferMs: 0, stayAwake: true, screenOff: false, alwaysOnTop: false, fullscreen: false, borderless: false, showTouches: false, viewOnly: false, record: false, recordDir: '', extra: '' };
 const scrcpyRunning = new Set<string>();
@@ -88,7 +88,7 @@ let monitorEvents = 0;
 export async function mockInvoke(cmd: string, args: Record<string, any> = {}): Promise<unknown> {
   await sleep(60);
   switch (cmd) {
-    case 'ads_scan': await sleep(900); return { suspects, scanned: 87, popupEvents: 412 + monitorEvents, warnings: [], dbName: 'Hai Ads DB', dbCount };
+    case 'ads_scan': await sleep(900); return { suspects, scanned: 87, popupEvents: 412 + monitorEvents, warnings: [], dbName: 'My Ads DB', dbCount, communityCount: 12, communityName: 'YAAT Ads DB' };
     case 'ads_apply': {
       const set = new Set<string>(args.packages);
       if (args.action === 'remove') { suspects = suspects.filter((s) => !set.has(s.package)); dbCount += set.size; }
@@ -98,6 +98,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'ads_ignore': suspects = suspects.filter((s) => s.package !== args.package); return dbi();
     case 'ads_allow_add': if (!allow.includes(args.entry)) allow = [...allow, args.entry]; return dbi();
     case 'ads_allow_remove': allow = allow.filter((a) => a !== args.entry); return dbi();
+    case 'ads_db_export': return '{\n  "name": "YAAT Ads DB",\n  "version": 1,\n  "packages": {}\n}';
     case 'ads_db_info': return dbi();
     case 'ads_db_add': dbCount++; return dbi();
     case 'ads_monitor_start': emit('ads:monitor', { running: true, events: monitorEvents, packages: 0 }); return null;

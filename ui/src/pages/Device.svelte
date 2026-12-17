@@ -6,57 +6,75 @@
   import type { FastbootInfo, PhoneInfo, SamsungAt, UsbDevice } from '../lib/types';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
+  import PhoneScreen from '../lib/PhoneScreen.svelte';
+  import { cache, clearCache, pruneCache } from '../lib/devcache.svelte';
 
-  let info = $state<PhoneInfo | null>(null);
-  let shot = $state('');
+  const info = $derived<PhoneInfo | null>(app.serial ? (cache.phone[app.serial]?.info ?? null) : null);
+  const shot = $derived(app.serial ? (cache.phone[app.serial]?.shot ?? '') : '');
   let loading = $state(false);
   let usb = $state<UsbDevice[]>([]);
   let fbSerials = $state<string[]>([]);
-  let fb = $state<Record<string, FastbootInfo>>({});
+  const fb = cache.fb;
   let fbBusy = $state<string | null>(null);
   let showVars = $state<string | null>(null);
   let confirm = $state<{ kind: 'adb' | 'fastboot'; serial: string; mode: string; label: string } | null>(null);
 
   const dev = $derived(app.devices.find((d) => d.serial === app.serial && d.state === 'device') ?? null);
 
-  async function loadPhone() {
+  /** Reads the phone once; later visits reuse the cache. `force` = the user pressed Refresh. */
+  async function loadPhone(force = false) {
     const serial = app.serial;
-    if (!serial || !dev) {
-      info = null;
-      shot = '';
-      return;
-    }
+    if (!serial || !dev) return;
+    if (!force && cache.phone[serial]) return;
     loading = true;
     try {
       const [i, s] = await Promise.allSettled([api.phoneInfo(serial), api.phoneScreenshot(serial)]);
       if (serial !== app.serial) return;
-      if (i.status === 'fulfilled') info = i.value;
-      else app.toast('error', errText(i.reason));
-      shot = s.status === 'fulfilled' ? s.value : '';
+      if (i.status === 'rejected') app.toast('error', errText(i.reason));
+      else cache.phone[serial] = { info: i.value, shot: s.status === 'fulfilled' ? s.value : '' };
     } finally {
       loading = false;
     }
   }
-  async function loadModes() {
+  const usbKey = (u: UsbDevice) => `${u.vid}:${u.pid}:${u.serial ?? ''}`;
+  /** Detection poll is cheap and never touches the phone; `full` also reads MTP storage (once). */
+  async function loadModes(full = false) {
     try {
-      const [u, f] = await Promise.all([api.usbModes(), api.fastbootDevices()]);
-      usb = u;
-      fbSerials = f;
+      const [u, f] = await Promise.all([api.usbModes(full), api.fastbootDevices()]);
+      const old = new Map(usb.map((x) => [usbKey(x), x.storages]));
+      const merged = u.map((x) => (x.storages.length || full ? x : { ...x, storages: old.get(usbKey(x)) ?? [] }));
+      if (JSON.stringify(merged) !== JSON.stringify(usb)) usb = merged;
+      if (JSON.stringify(f) !== JSON.stringify(fbSerials)) fbSerials = f;
+      pruneCache({ adb: app.devices.filter((d) => d.state === 'device').map((d) => d.serial), fastboot: f, ports: u.map((x) => x.comPort).filter((p): p is string => !!p) });
+      // a phone that just appeared in MTP: read its storage once
+      for (const k of [...seenMtp]) if (!merged.some((x) => usbKey(x) === k)) seenMtp.delete(k);
+      const fresh = merged.some((x) => x.mode.endsWith('mtp') && !seenMtp.has(usbKey(x)));
+      for (const x of merged) if (x.mode.endsWith('mtp')) seenMtp.add(usbKey(x));
+      if (fresh && !full) loadModes(true);
     } catch {
       /* the scan is best effort */
     }
+  }
+  const seenMtp = new Set<string>();
+  function refreshAll() {
+    clearCache();
+    seenMtp.clear();
+    loadPhone(true);
+    loadModes(true);
   }
   async function readFastboot(serial: string) {
     fbBusy = serial;
     try {
       fb[serial] = await api.fastbootInfo(serial);
+      delete cache.fbErr[serial];
     } catch (e) {
+      cache.fbErr[serial] = errText(e); // remembered so we do not retry in a loop
       app.toast('error', errText(e));
     } finally {
       fbBusy = null;
     }
   }
-  let at = $state<Record<string, SamsungAt | string>>({});
+  const at = cache.at;
   let atBusy = $state<string | null>(null);
   async function readAt(port: string) {
     atBusy = port;
@@ -88,8 +106,7 @@
       if (c.kind === 'adb') await api.phoneReboot(c.serial, c.mode);
       else await api.fastbootReboot(c.serial, c.mode);
       app.toast('ok', tr('Đã gửi lệnh “{label}”', { label: c.label }));
-      info = null;
-      shot = '';
+      delete cache.phone[c.serial];
     } catch (e) {
       app.toast('error', errText(e));
     }
@@ -104,8 +121,8 @@
     }
   });
   onMount(() => {
-    loadModes();
-    const t = setInterval(loadModes, 5000);
+    loadModes(true);
+    const t = setInterval(() => document.visibilityState === 'visible' && loadModes(), 5000);
     return () => clearInterval(t);
   });
   $effect(() => {
@@ -115,7 +132,7 @@
   });
   // fastboot devices appear/disappear while the page is open
   $effect(() => {
-    for (const s of fbSerials) if (!fb[s] && fbBusy !== s) readFastboot(s);
+    for (const s of fbSerials) if (!fb[s] && !cache.fbErr[s] && fbBusy !== s) readFastboot(s);
   });
 
   const GB = 1e9;
@@ -241,7 +258,7 @@
       <h1 class="text-lg font-semibold">{tr('Thông tin thiết bị')}</h1>
     </div>
     {#if info}<button class="btn" onclick={copyAll}><Icon name="copy" size={14} /> {tr('Sao chép')}</button>{/if}
-    <button class="btn" disabled={loading} onclick={() => { loadPhone(); loadModes(); }}><Icon name="refresh" size={14} /> {tr('Làm mới')}</button>
+    <button class="btn" disabled={loading} onclick={refreshAll}><Icon name="refresh" size={14} /> {tr('Làm mới')}</button>
   </div>
 
   {#if empty}
@@ -292,6 +309,9 @@
         <span class="flex-1"></span>
         <button class="btn" disabled={fbBusy === s} onclick={() => readFastboot(s)}><Icon name="refresh" size={14} /> {tr('Đọc lại')}</button>
       </div>
+      <div class="flex gap-5">
+      <PhoneScreen label="FASTBOOT" sub={fb[s]?.product ?? ''} />
+      <div class="min-w-0 flex-1">
       {#if fb[s]}
         <dl class="grid gap-x-8 gap-y-1.5 text-[13px] sm:grid-cols-2">
           {#each FB_ROWS(fb[s]) as [k, val] (k)}
@@ -303,13 +323,15 @@
           <pre class="selectable mt-2 max-h-56 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-[11px]">{fb[s].vars.map(([k, val]) => `${k}: ${val}`).join('\n')}</pre>
         {/if}
       {:else}
-        <p class="text-[13px] text-muted">{fbBusy === s ? tr('Đang đọc…') : tr('Chưa đọc được thông tin.')}</p>
+        <p class="text-[13px] text-muted">{fbBusy === s ? tr('Đang đọc…') : (cache.fbErr[s] ?? tr('Chưa đọc được thông tin.'))}</p>
       {/if}
       <div class="mt-3 flex flex-wrap gap-2">
         <button class="btn" onclick={() => (confirm = { kind: 'fastboot', serial: s, mode: 'system', label: tr('Khởi động lại') })}>{tr('Khởi động lại hệ thống')}</button>
         <button class="btn" onclick={() => (confirm = { kind: 'fastboot', serial: s, mode: 'bootloader', label: 'Bootloader' })}>Bootloader</button>
         <button class="btn" onclick={() => (confirm = { kind: 'fastboot', serial: s, mode: 'recovery', label: 'Recovery' })}>Recovery</button>
         <button class="btn" onclick={() => (confirm = { kind: 'fastboot', serial: s, mode: 'fastboot', label: 'fastbootd' })}>fastbootd</button>
+      </div>
+      </div>
       </div>
     </section>
   {/each}
@@ -326,7 +348,10 @@
         <span class="selectable font-mono text-[12px] text-muted">{u.vid.toUpperCase()}:{u.pid.toUpperCase()}{u.serial ? ` · ${u.serial}` : ''}</span>
       </div>
       {#if u.mode === 'samsung-download'}
+        <div class="flex items-center gap-5">
+        <PhoneScreen label="DOWNLOAD" sub="Samsung" accent="#f4b04a" />
         <p class="text-[13px] text-muted">{tr('Máy Samsung đang ở Download mode (dùng để nạp firmware bằng Odin). Tool này chỉ nhận diện, không nạp gì. Để thoát: giữ nút nguồn + giảm âm lượng khoảng 7–10 giây cho tới khi máy khởi động lại.')}</p>
+        </div>
       {:else if u.mode === 'qualcomm-edl' || u.mode === 'mediatek-brom'}
         <p class="text-[13px] text-muted">{tr('Máy đang ở chế độ nạp cấp thấp của chip. Tool này chỉ nhận diện. Rút cáp và giữ nút nguồn lâu để thoát.')}</p>
       {:else}

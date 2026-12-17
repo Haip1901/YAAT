@@ -1,5 +1,9 @@
-//! The user's own database of ad / toxic apps. A plain JSON file so it can be
-//! edited by hand, shared, or kept in git.
+//! Two databases of ad / toxic apps:
+//! * the **community DB** (`data/ads-db.json` in the repository, compiled into the app, grown by pull requests);
+//! * the user's **personal DB** (`hai-ads.json` in the app data folder, plain JSON, editable by hand).
+//!
+//! A package in either one is "known": it is always reported and pre-selected for removal, no scoring needed.
+//! The user's whitelist still wins, and system-critical prefixes are never treated as known.
 
 use crate::{config::write_atomic, error::Result};
 use serde::{Deserialize, Serialize};
@@ -13,7 +17,29 @@ use std::{
 
 /// File name inside the app data folder. Rename here to rename the database.
 pub const DB_FILE: &str = "hai-ads.json";
-pub const DB_NAME: &str = "Hai Ads DB";
+pub const DB_NAME: &str = "My Ads DB";
+pub const COMMUNITY_NAME: &str = "YAAT Ads DB";
+
+/// The community database, compiled in. See CONTRIBUTING.md.
+const COMMUNITY_JSON: &str = include_str!("../../../data/ads-db.json");
+
+/// Never auto-flagged, even if a database lists them (guards against a bad entry or pull request).
+pub const PROTECTED_PREFIXES: &[&str] = &[
+    "android.",
+    "com.android.",
+    "com.google.android.gms",
+    "com.google.android.gsf",
+    "com.google.android.webview",
+    "com.google.android.packageinstaller",
+    "com.google.android.permissioncontroller",
+    "com.miui.home",
+    "com.miui.securitycenter",
+    "com.sec.android.app.launcher",
+];
+
+pub fn is_protected(pkg: &str) -> bool {
+    PROTECTED_PREFIXES.iter().any(|p| pkg.starts_with(p))
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -43,6 +69,44 @@ struct DbFile {
 pub struct Blocklist {
     path: PathBuf,
     inner: RwLock<DbFile>,
+    community: BTreeMap<String, DbEntry>,
+}
+
+/// Parses a community database file; a package listed twice is an error.
+pub fn parse_community(json: &str) -> std::result::Result<BTreeMap<String, DbEntry>, String> {
+    use serde::de::{MapAccess, Visitor};
+    struct Pairs(Vec<(String, DbEntry)>);
+    struct V;
+    impl<'de> Visitor<'de> for V {
+        type Value = Pairs;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a map of package name to entry")
+        }
+        fn visit_map<A: MapAccess<'de>>(self, mut m: A) -> std::result::Result<Pairs, A::Error> {
+            let mut v = Vec::new();
+            while let Some(kv) = m.next_entry::<String, DbEntry>()? {
+                v.push(kv);
+            }
+            Ok(Pairs(v))
+        }
+    }
+    impl<'de> Deserialize<'de> for Pairs {
+        fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+            d.deserialize_map(V)
+        }
+    }
+    #[derive(Deserialize)]
+    struct File {
+        packages: Pairs,
+    }
+    let f: File = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let mut out = BTreeMap::new();
+    for (k, v) in f.packages.0 {
+        if out.insert(k.clone(), v).is_some() {
+            return Err(format!("{k} is listed twice"));
+        }
+    }
+    Ok(out)
 }
 
 fn valid_pkg(p: &str) -> bool {
@@ -61,7 +125,53 @@ impl Blocklist {
             .unwrap_or_default();
         db.name = DB_NAME.to_string();
         db.version = 1;
-        Self { path, inner: RwLock::new(db) }
+        let community = parse_community(COMMUNITY_JSON).unwrap_or_default();
+        Self { path, inner: RwLock::new(db), community }
+    }
+
+    /// Number of packages in the community database shipped with this build.
+    pub fn community_len(&self) -> usize {
+        self.community.len()
+    }
+
+    /// In the community or personal database (and not protected): always reported, always pre-selected.
+    pub fn is_known(&self, pkg: &str) -> bool {
+        !is_protected(pkg) && (self.community.contains_key(pkg) || self.contains(pkg))
+    }
+
+    /// Where a known package is listed and why.
+    pub fn known_entry(&self, pkg: &str) -> Option<(&'static str, DbEntry)> {
+        if is_protected(pkg) {
+            return None;
+        }
+        if let Some(e) = self.community.get(pkg) {
+            return Some((COMMUNITY_NAME, e.clone()));
+        }
+        self.inner.read().unwrap().packages.get(pkg).map(|e| (DB_NAME, e.clone()))
+    }
+
+    /// Personal packages in the format of `data/ads-db.json`, ready to paste into a pull request.
+    pub fn export_json(&self) -> String {
+        let pkgs: BTreeMap<String, serde_json::Value> = self
+            .inner
+            .read()
+            .unwrap()
+            .packages
+            .iter()
+            .filter(|(p, _)| !self.community.contains_key(*p) && !is_protected(p))
+            .map(|(p, e)| {
+                let mut o = serde_json::Map::new();
+                if let Some(l) = &e.label {
+                    o.insert("label".into(), l.clone().into());
+                }
+                let reasons: Vec<&String> = e.reasons.iter().take(3).collect();
+                if !reasons.is_empty() {
+                    o.insert("reasons".into(), serde_json::json!(reasons));
+                }
+                (p.clone(), serde_json::Value::Object(o))
+            })
+            .collect();
+        serde_json::to_string_pretty(&serde_json::json!({ "name": COMMUNITY_NAME, "version": 1, "packages": pkgs })).unwrap_or_default()
     }
 
     pub fn path(&self) -> &Path {
@@ -169,6 +279,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn community_db_is_valid() {
+        let map = parse_community(COMMUNITY_JSON).expect("data/ads-db.json must parse without duplicates");
+        for (pkg, e) in &map {
+            assert!(valid_pkg(pkg), "invalid package name: {pkg}");
+            assert!(!is_protected(pkg), "protected package must not be listed: {pkg}");
+            assert!(!crate::adware::is_trusted(pkg), "trusted package must not be listed: {pkg}");
+            assert!(e.note.chars().count() <= 200, "note too long: {pkg}");
+            assert!(e.reasons.len() <= 3, "too many reasons: {pkg}");
+        }
+    }
+
+    #[test]
+    fn protected_packages_are_never_known() {
+        let d = tempfile::tempdir().unwrap();
+        let db = Blocklist::load(d.path().join(DB_FILE));
+        db.add("com.android.systemui", DbEntry::default()).unwrap();
+        assert!(!db.is_known("com.android.systemui"));
+        db.add("com.bad.app", DbEntry::default()).unwrap();
+        assert!(db.is_known("com.bad.app"));
+        assert!(db.known_entry("com.bad.app").is_some());
+    }
+
+    #[test]
+    fn export_skips_community_and_roundtrips() {
+        let d = tempfile::tempdir().unwrap();
+        let db = Blocklist::load(d.path().join(DB_FILE));
+        db.add("com.mine.only", DbEntry { note: "n".into(), ..Default::default() }).unwrap();
+        let out = db.export_json();
+        let parsed = parse_community(&out).unwrap();
+        assert!(parsed.contains_key("com.mine.only"));
+    }
+
+    #[test]
     fn add_allow_roundtrip() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join(DB_FILE);
@@ -188,6 +331,6 @@ mod tests {
         db2.unallow("com.mycorp.").unwrap();
         assert!(!db2.is_allowed("com.mycorp.cleaner"));
         let text = fs::read_to_string(p).unwrap();
-        assert!(text.contains("Hai Ads DB"));
+        assert!(text.contains(DB_NAME));
     }
 }

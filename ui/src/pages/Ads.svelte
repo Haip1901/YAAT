@@ -73,7 +73,7 @@
       report = r;
       rows = r.suspects.map((s) => ({ ...s, rev: 0 }));
       selected = new Set(r.suspects.filter((s) => s.level === 'high').map((s) => s.package));
-      db = { name: r.dbName, path: db?.path ?? '', count: r.dbCount, allow: db?.allow ?? [] };
+      db = { name: r.dbName, path: db?.path ?? '', count: r.dbCount, community: r.communityCount, communityName: r.communityName, allow: db?.allow ?? [] };
       api.fetchIcons(serial).catch(() => {});
     } catch (e) {
       error = errText(e);
@@ -132,6 +132,14 @@
     }
   }
 
+  async function exportDb() {
+    try {
+      await navigator.clipboard.writeText(await api.adsDbExport());
+    } catch (e) {
+      error = errText(e);
+    }
+  }
+
   async function addManual() {
     const p = addPkg.trim();
     if (!p) return;
@@ -181,7 +189,7 @@
     <div class="min-w-0 flex-1">
       <h1 class="text-lg font-semibold">{tr('Xoá quảng cáo')}</h1>
       <p class="text-[13px] text-muted">
-        {tr('Quét app đội lốt dọn rác / tăng tốc / diệt virus, app tên giả và popup nền hung hãn; kèm database')} {db?.name ?? 'Hai Ads DB'}{tr(', rồi bạn xác nhận trước khi xoá.')}
+        {tr('Quét app đội lốt dọn rác / tăng tốc / diệt virus, app tên giả và popup nền hung hãn; kèm database')} {db?.communityName ?? 'YAAT Ads DB'}{tr(', rồi bạn xác nhận trước khi xoá.')}
       </p>
     </div>
     <button class="btn" onclick={toggleMonitor} disabled={!app.serial} title={tr('Ghi lại popup nền trong lúc bạn dùng máy để quét chính xác hơn')}>
@@ -295,8 +303,10 @@
 
   <div class="card flex shrink-0 flex-col gap-2 p-3 text-[12px]">
     <div class="flex items-center gap-3 text-muted">
-      <span><b class="text-text">{db?.name ?? 'Hai Ads DB'}</b> · {db?.count ?? 0} {tr('gói')}</span>
+      <span><b class="text-text">{db?.communityName ?? 'YAAT Ads DB'}</b> · {db?.community ?? 0} {tr('gói')}</span>
+      <span><b class="text-text">{db?.name ?? 'My Ads DB'}</b> · {db?.count ?? 0} {tr('gói')}</span>
       {#if db?.path}<span class="selectable min-w-0 flex-1 truncate font-mono" title={db.path}>{db.path}</span>{/if}
+      <button class="btn !h-8" onclick={exportDb} title={tr('Sao chép JSON các gói trong DB cá nhân (chưa có trong DB chung) để gửi pull request')}>{tr('Sao chép DB để gửi PR')}</button>
       <button class="btn !h-8" onclick={() => (showAllow = !showAllow)}>{tr('Whitelist')} ({db?.allow.length ?? 0})</button>
     </div>
     <div class="flex items-center gap-2">
@@ -324,7 +334,7 @@
 </div>
 
 <Modal open={confirmRemove} title={tr('Xoá {length} app?', { length: chosen.length })} onclose={() => (confirmRemove = false)}>
-  <p class="mb-3 text-[13px] text-muted">{tr('Các app này sẽ bị gỡ khỏi người dùng hiện tại, không sao lưu, và package name được thêm vào')} {db?.name ?? 'Hai Ads DB'}.</p>
+  <p class="mb-3 text-[13px] text-muted">{tr('Các app này sẽ bị gỡ khỏi người dùng hiện tại, không sao lưu, và package name được thêm vào')} {db?.name ?? 'My Ads DB'}.</p>
   <ul class="space-y-1 text-[13px]">
     {#each chosen as r}
       <li class="flex items-center gap-2"><span class="truncate font-medium">{r.name}</span><span class="selectable truncate font-mono text-[12px] text-muted">{r.package}</span></li>

@@ -3,7 +3,7 @@
 //! suspects with the reasons, and the UI asks the user before acting.
 
 use crate::{
-    blocklist::{Blocklist, DB_NAME},
+    blocklist::{Blocklist, COMMUNITY_NAME, DB_NAME},
     error::{Error, Result},
     helper,
     packages::{self, AppInfo, PkgKind, PkgState},
@@ -318,17 +318,40 @@ pub fn analyze(
     let mut out = Vec::new();
 
     for app in apps {
-        if app.kind != PkgKind::User || app.state == PkgState::Uninstalled || db.is_allowed(&app.package) || is_trusted(&app.package) {
+        if app.state == PkgState::Uninstalled || db.is_allowed(&app.package) {
             continue;
         }
         let pkg = app.package.as_str();
         let info = infos.get(pkg);
-        let mut reasons: Vec<Reason> = Vec::new();
 
-        let in_db = db.contains(pkg);
-        if in_db {
-            push(&mut reasons, 100, format!("Có trong database {DB_NAME} của bạn"));
+        // Known bad (community or personal database): always reported, no scoring and no other checks.
+        if let Some((source, entry)) = db.known_entry(pkg) {
+            let mut reasons = vec![Reason { points: 100, text: format!("Có trong database {source}") }];
+            if !entry.note.is_empty() {
+                reasons.push(Reason { points: 0, text: entry.note.clone() });
+            }
+            reasons.extend(entry.reasons.iter().take(3).map(|t| Reason { points: 0, text: t.clone() }));
+            out.push(Suspect {
+                package: app.package.clone(),
+                name: info.and_then(|i| i.label.clone()).or_else(|| app.label.clone()).or(entry.label).unwrap_or_else(|| pretty(pkg)),
+                level: Level::High,
+                score: 100,
+                reasons,
+                state: app.state,
+                version_name: info.and_then(|i| i.version_name.clone()),
+                target_sdk: info.map(|i| i.target_sdk).unwrap_or(0),
+                installer: info.and_then(|i| i.installer.clone()),
+                has_launcher: info.is_some_and(|i| i.launcher_class.is_some()),
+                in_db: true,
+                has_icon: app.has_icon,
+            });
+            continue;
         }
+        if app.kind != PkgKind::User || is_trusted(pkg) {
+            continue;
+        }
+        let mut reasons: Vec<Reason> = Vec::new();
+        let in_db = false;
 
         // background activity starts ("popups")
         let launcher = info.and_then(|i| i.launcher_class.as_deref());
@@ -480,6 +503,8 @@ pub struct ScanReport {
     pub warnings: Vec<String>,
     pub db_name: String,
     pub db_count: usize,
+    pub community_count: usize,
+    pub community_name: String,
 }
 
 pub struct ScanOutput {
@@ -568,6 +593,8 @@ pub async fn scan(tk: &Toolkit, serial: &str, extra_popups: &[PopupEvent]) -> Re
         warnings,
         db_name: DB_NAME.to_string(),
         db_count: tk.blocklist.len(),
+        community_count: tk.blocklist.community_len(),
+        community_name: COMMUNITY_NAME.to_string(),
         suspects,
     };
     Ok(ScanOutput { report, apps })
@@ -724,7 +751,7 @@ mod tests {
     }
 
     #[test]
-    fn system_and_removed_apps_are_never_flagged() {
+    fn known_system_app_is_flagged_but_removed_one_is_not() {
         let (_d, db) = db();
         db.add("com.sys.thing", Default::default()).unwrap();
         let mut a = app("com.sys.thing");
@@ -732,7 +759,10 @@ mod tests {
         let mut b = app("com.gone.thing");
         b.state = PkgState::Uninstalled;
         db.add("com.gone.thing", Default::default()).unwrap();
-        assert!(analyze(&[a, b], &HashMap::new(), &Signals::default(), &db).is_empty());
+        // a system app listed in a database is flagged (databases are trusted), an uninstalled one is not
+        let r = analyze(&[a, b], &HashMap::new(), &Signals::default(), &db);
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].package, "com.sys.thing");
     }
 
 

@@ -1,16 +1,16 @@
 [package]
 name = "yaat"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "YAAT (Yet Another Android Toolkit) desktop app (Tauri v2 shell)"
 license = "GPL-3.0-or-later"
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-tauri = "2"
+tauri = { version = "2", features = [] }
 tokio = { version = "1.54.1", features = ["time", "sync"] }
 toolkit-core = { version = "0.1.0", path = "../crates/toolkit-core" }
