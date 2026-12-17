@@ -20,6 +20,10 @@ export interface AppInfo {
   versionCode: number;
   label: string | null;
   hasIcon: boolean;
+  versionName: string | null;
+  /** apk + data + cache when sizeTotal, else the apk files only. */
+  sizeBytes: number | null;
+  sizeTotal: boolean;
   safety: Safety;
   uadList: string | null;
   description: string | null;
@@ -110,6 +114,17 @@ export interface IconReady {
   package: string;
   label: string | null;
   hasIcon: boolean;
+  versionName: string | null;
+  sizeBytes: number | null;
+  sizeTotal: boolean;
+}
+
+export interface InstallOutcome {
+  ok: boolean;
+  message: string;
+  apks: number;
+  obb: number;
+  file: string;
 }
 
 export interface UpdateOutcome {

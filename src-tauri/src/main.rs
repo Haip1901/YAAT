@@ -82,6 +82,8 @@ fn main() {
             commands::ads_ignore,
             commands::ads_db_info,
             commands::ads_db_add,
+            commands::pick_install_files,
+            commands::install_packages,
             commands::ads_db_export,
             commands::ads_allow_add,
             commands::ads_allow_remove,

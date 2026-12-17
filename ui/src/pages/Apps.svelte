@@ -3,8 +3,8 @@
   import { onMount, untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { api, on, errText } from '../lib/api';
-  import { SAFETY, SAFETY_ORDER, debounce, toClient } from '../lib/utils';
-  import type { Action, ActionResult, ClientApp, IconReady, Safety } from '../lib/types';
+  import { SAFETY, SAFETY_ORDER, debounce, fmtSize, toClient } from '../lib/utils';
+  import type { Action, ActionResult, ClientApp, IconReady, InstallOutcome, Safety } from '../lib/types';
   import Icon from '../lib/Icon.svelte';
   import AppIcon from '../lib/AppIcon.svelte';
   import VirtualList from '../lib/VirtualList.svelte';
@@ -38,14 +38,77 @@
   let q = $state('');
   let tab = $state<Tab>('all');
   let safety = $state<Set<Safety>>(new Set());
-  let sort = $state<'name' | 'safety' | 'package'>('name');
+  let sort = $state<'name' | 'safety' | 'package' | 'size'>('name');
   let selected = $state<Set<string>>(new Set());
   let lastClicked = $state<number | null>(null);
   let detailPkg = $state<string | null>(null);
   let iconProgress = $state<{ done: number; total: number } | null>(null);
 
+  // install apk / apkm / xapk
+  let installing = $state<{ file: string; stage: string; index: number; total: number } | null>(null);
+  let installResults = $state<InstallOutcome[] | null>(null);
+  let dragging = $state(false);
+  const INSTALLABLE = /\.(apk|apkm|xapk)$/i;
+
+  // The backend speaks Vietnamese; translate its fixed phrases here (numbers are parameters).
+  function stageText(s: string): string {
+    let m = s.match(/^Đang cài (\d+) file APK$/);
+    if (m) return tr('Đang cài {n} file APK', { n: m[1] });
+    m = s.match(/^Đang chép dữ liệu OBB \((\d+)\/(\d+)\)$/);
+    if (m) return tr('Đang chép dữ liệu OBB ({i}/{n})', { i: m[1], n: m[2] });
+    return tr(s);
+  }
+  const INSTALL_HINTS = [
+    'Đã có bản cài với chữ ký khác (ví dụ bản Play Store). Gỡ app cũ rồi cài lại (mất dữ liệu app).',
+    'Máy đang có bản mới hơn. Gỡ bản hiện tại trước nếu muốn hạ phiên bản.',
+    'Máy hết dung lượng trống.',
+    'App yêu cầu Android mới hơn bản trên máy.',
+    'App không có bản cho CPU của máy này.',
+    'App này nhắm Android quá cũ nên Android 14+ từ chối cài.',
+    'Máy chặn cài qua USB. Bật "Cài đặt qua USB" / "Install via USB" trong Tùy chọn nhà phát triển (Xiaomi, Oppo, Vivo hay có mục này) rồi thử lại.',
+    'Thiếu một phần (split) của app trong gói này.',
+    'File APK hỏng hoặc không đọc được.',
+    'App đã được cài.',
+  ];
+  const installMsg = (m: string) => {
+    const h = INSTALL_HINTS.find((x) => m.startsWith(x));
+    return h ? tr(h) + m.slice(h.length) : tr(m);
+  };
+
+  async function installFiles(paths: string[]) {
+    const serial = app.serial;
+    const list = paths.filter((p) => INSTALLABLE.test(p));
+    if (!serial || installing || list.length === 0) return;
+    installing = { file: '', stage: tr('Đang chuẩn bị'), index: 1, total: list.length };
+    try {
+      const out = await api.installPackages(serial, list);
+      installResults = out;
+      const ok = out.filter((o) => o.ok).length;
+      if (ok) await load();
+      if (out.every((o) => o.ok)) {
+        installResults = null;
+        app.toast('ok', tr('Đã cài {ok}/{total} app', { ok, total: out.length }));
+      }
+    } catch (e) {
+      app.toast('error', errText(e));
+    } finally {
+      installing = null;
+    }
+  }
+
+  async function pickAndInstall() {
+    try {
+      const paths = await api.pickInstallFiles();
+      if (paths.length) await installFiles(paths);
+    } catch (e) {
+      app.toast('error', errText(e));
+    }
+  }
+
   let pending = $state<{ action: Action; pkgs: ClientApp[] } | null>(null);
   let ack = $state(false);
+  // Which of the pending apps the user keeps ticked in the confirmation dialog.
+  let picked = $state<Set<string>>(new Set());
   let running = $state<{ done: number; total: number } | null>(null);
   let failures = $state<ActionResult[] | null>(null);
 
@@ -84,6 +147,7 @@
     const byName = (x: ClientApp, y: ClientApp) => x.name.localeCompare(y.name, 'vi', { sensitivity: 'base' });
     if (sort === 'name') r.sort(byName);
     else if (sort === 'package') r.sort((x, y) => x.package.localeCompare(y.package));
+    else if (sort === 'size') r.sort((x, y) => (y.sizeBytes ?? -1) - (x.sizeBytes ?? -1) || byName(x, y));
     else r.sort((x, y) => SAFETY[x.safety].rank - SAFETY[y.safety].rank || byName(x, y));
     return r;
   });
@@ -139,6 +203,15 @@
       }),
       on<{ done: number; total: number }>('icons:progress', (p) => (iconProgress = p)),
       on('icons:done', () => (iconProgress = null)),
+      on<{ file: string; stage: string }>('install:stage', (p) => {
+        if (installing) installing = { ...installing, file: p.file, stage: stageText(p.stage) };
+      }),
+      on('tauri://drag-enter', () => (dragging = true)),
+      on('tauri://drag-leave', () => (dragging = false)),
+      on<{ paths: string[] }>('tauri://drag-drop', (p) => {
+        dragging = false;
+        installFiles(p.paths ?? []);
+      }),
       on<string>('icons:error', (m) => app.toast('error', tr('Lấy icon lỗi: {m}', { m }))),
     ];
     return () => offs.forEach((p) => p.then((f) => f()));
@@ -150,6 +223,9 @@
       ...a,
       label: b.label ?? a.label,
       hasIcon: b.hasIcon,
+      versionName: b.versionName ?? a.versionName,
+      sizeBytes: b.sizeBytes ?? a.sizeBytes,
+      sizeTotal: b.sizeBytes != null ? b.sizeTotal : a.sizeTotal,
       name,
       rev: a.rev + 1,
       search: `${name} ${a.package} ${a.description ?? ''}`.toLowerCase(),
@@ -182,18 +258,29 @@
     const pkgs = list.filter((a) => eligible(a, action));
     if (pkgs.length === 0) return;
     ack = false;
+    picked = new Set(pkgs.map((a) => a.package));
     pending = { action, pkgs };
   }
 
-  const dangerCount = $derived(pending ? pending.pkgs.filter((a) => a.safety === 'danger').length : 0);
-  const expertCount = $derived(pending ? pending.pkgs.filter((a) => a.safety === 'expert').length : 0);
+  const chosen = $derived(pending ? pending.pkgs.filter((a) => picked.has(a.package)) : []);
+  const allPicked = $derived(!!pending && chosen.length === pending.pkgs.length);
+  const dangerCount = $derived(chosen.filter((a) => a.safety === 'danger').length);
+  const expertCount = $derived(chosen.filter((a) => a.safety === 'expert').length);
+  function togglePicked(pkg: string) {
+    const n = new Set(picked);
+    n.has(pkg) ? n.delete(pkg) : n.add(pkg);
+    picked = n;
+  }
+  const toggleAllPicked = () => (picked = allPicked ? new Set() : new Set(pending?.pkgs.map((a) => a.package)));
   const needsAck = $derived(
     !!pending && (pending.action === 'uninstall' || pending.action === 'disable') && dangerCount > 0,
   );
 
   async function confirm() {
     if (!pending || !app.serial) return;
-    const { action, pkgs } = pending;
+    const { action } = pending;
+    const pkgs = chosen;
+    if (pkgs.length === 0) return;
     const serial = app.serial;
     pending = null;
     running = { done: 0, total: pkgs.length };
@@ -246,14 +333,16 @@
           <option value="name">{tr('Sắp xếp: Tên')}</option>
           <option value="package">{tr('Sắp xếp: Tên gói')}</option>
           <option value="safety">{tr('Sắp xếp: Độ an toàn')}</option>
+          <option value="size">{tr('Sắp xếp: Dung lượng')}</option>
         </select>
+        <button class="btn btn-primary" onclick={pickAndInstall} disabled={!!installing} title={tr('Cài file .apk, .apkm, .xapk (hoặc kéo thả vào cửa sổ)')}><Icon name="plus" size={15} />{tr('Cài app')}</button>
         <button class="btn" onclick={load} disabled={loading} title={tr('Tải lại danh sách')}><Icon name="refresh" size={15} />{tr('Tải lại')}</button>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 px-5 pb-3">
         <div class="flex rounded-lg border border-border bg-surface p-0.5">
           {#each TABS as t (t.id)}
             <button
-              class="rounded-md px-3 py-1 text-[13px] font-medium transition-colors {tab === t.id ? 'bg-accent-soft text-accent' : 'text-muted hover:text-text'}"
+              class="rounded-md px-3 py-1 text-[13px] font-medium transition-colors {tab === t.id ? 'nav-item-active text-accent' : 'text-muted hover:text-text'}"
               onclick={() => (tab = t.id)}
             >
               {t.label} <span class="opacity-70">{counts[t.id]}</span>
@@ -327,6 +416,8 @@
                   <div class="truncate font-medium">{a.name}</div>
                   <div class="truncate font-mono text-xs text-muted">{a.package}</div>
                 </div>
+                {#if a.versionName}<span class="hidden w-[96px] shrink-0 truncate text-right text-xs text-muted xl:inline" title={a.versionName}>v{a.versionName}</span>{/if}
+                {#if a.sizeBytes}<span class="w-[64px] shrink-0 text-right text-xs text-muted" title={a.sizeTotal ? tr('Gồm APK, dữ liệu và cache') : tr('Chỉ gồm file APK')}>{a.sizeTotal ? '' : '≈ '}{fmtSize(a.sizeBytes)}</span>{/if}
                 {#if a.state !== 'enabled'}
                   <span class="badge bg-unknown-soft text-unknown">{stateLabel[a.state]}</span>
                 {/if}
@@ -340,7 +431,7 @@
 
       <!-- selection bar -->
       {#if selected.size > 0}
-        <div class="mx-5 mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5">
+        <div class="mx-5 mb-4 flex flex-wrap items-center gap-2 card px-4 py-2.5">
           <span class="font-medium">{tr('Đã chọn {size}', { size: selected.size })}</span>
           <button class="btn btn-ghost text-muted" onclick={() => (selected = new Set())}>{tr('Bỏ chọn')}</button>
           <span class="flex-1"></span>
@@ -371,6 +462,8 @@
           <span class="badge {SAFETY[detail.safety].badge}">{SAFETY[detail.safety].label}</span>
           <span class="badge bg-surface-2 text-muted">{detail.kind === 'system' ? 'System' : 'User'}</span>
           <span class="badge bg-surface-2 text-muted">{stateLabel[detail.state]}</span>
+          {#if detail.versionName}<span class="badge bg-surface-2 text-muted">v{detail.versionName}</span>{/if}
+          {#if detail.sizeBytes}<span class="badge bg-surface-2 text-muted" title={detail.sizeTotal ? tr('Gồm APK, dữ liệu và cache') : tr('Chỉ gồm file APK')}>{fmtSize(detail.sizeBytes)}{detail.sizeTotal ? '' : ' (APK)'}</span>{/if}
           {#if detail.uadList}<span class="badge bg-surface-2 text-muted">{detail.uadList}</span>{/if}
         </div>
         <p class="px-5 pt-3 text-[13px] text-muted">{SAFETY[detail.safety].desc}</p>
@@ -404,23 +497,55 @@
   </div>
 {/if}
 
-{#if running}
-  <div class="fixed right-5 bottom-5 z-30 w-64 rounded-xl border border-border bg-surface p-3 shadow-lg">
+{#if dragging}
+  <div class="pointer-events-none fixed inset-3 z-40 flex items-center justify-center rounded-2xl border-2 border-dashed border-accent bg-bg/80 text-base font-medium text-accent backdrop-blur-sm">
+    {tr('Thả file .apk / .apkm / .xapk để cài vào máy')}
+  </div>
+{/if}
+
+{#if installing}
+  <div class="fixed right-5 bottom-5 z-30 w-72 card p-3 shadow-lg">
+    <div class="mb-1 text-[13px] font-medium">{tr('Đang cài app…')}</div>
+    <div class="truncate text-xs text-muted" title={installing.file}>{installing.file}</div>
+    <div class="mt-1 text-xs">{installing.stage}</div>
+    <div class="mt-1.5 text-[11px] leading-snug text-muted">{tr('Nếu máy hỏi "Cài đặt qua USB", hãy bấm Cài đặt trên điện thoại trong vài giây.')}</div>
+    <div class="mt-2 h-1.5 overflow-hidden rounded bg-surface-2"><div class="h-full w-1/3 animate-pulse rounded bg-accent"></div></div>
+  </div>
+{:else if running}
+  <div class="fixed right-5 bottom-5 z-30 w-64 card p-3 shadow-lg">
     <div class="mb-1.5 text-[13px] font-medium">{tr('Đang thực hiện… {done}/{total}', { done: running.done, total: running.total })}</div>
     <div class="h-1.5 overflow-hidden rounded bg-surface-2"><div class="h-full bg-accent transition-[width]" style="width:{(running.done / Math.max(1, running.total)) * 100}%"></div></div>
   </div>
 {/if}
 
-<Modal open={!!pending} title={tr('{label} {count} ứng dụng?', { label: pending ? ACTIONS[pending.action].label : '', count: pending?.pkgs.length ?? 0 })} onclose={() => (pending = null)}>
+<Modal open={!!pending} title={tr('{label} {count} ứng dụng?', { label: pending ? ACTIONS[pending.action].label : '', count: chosen.length })} onclose={() => (pending = null)} width={560}>
   {#if pending}
-    <ul class="mb-3 max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface-2 p-2 text-[13px]">
-      {#each pending.pkgs.slice(0, 50) as a (a.package)}
-        <li class="flex items-center justify-between gap-2"><span class="truncate">{a.name}</span><span class="badge {SAFETY[a.safety].badge}">{SAFETY[a.safety].short}</span></li>
-      {/each}
-      {#if pending.pkgs.length > 50}<li class="text-muted">{tr('… và')} {pending.pkgs.length - 50} {tr('ứng dụng khác')}</li>{/if}
-    </ul>
+    <p class="mb-2 text-[13px] text-muted">{tr('Bỏ tick những app bạn muốn giữ lại. Chỉ các app còn tick mới bị thay đổi.')}</p>
+    <div class="overflow-hidden rounded-xl border border-border bg-surface-2">
+      <label class="flex cursor-pointer items-center gap-3 border-b border-border bg-surface px-3 py-2 text-[13px] font-medium">
+        <input type="checkbox" checked={allPicked} onchange={toggleAllPicked} />
+        <span class="flex-1">{tr('Chọn tất cả')}</span>
+        <span class="text-muted">{tr('{n}/{total} đã chọn', { n: chosen.length, total: pending.pkgs.length })}</span>
+      </label>
+      <ul class="max-h-72 overflow-y-auto">
+        {#each pending.pkgs as a (a.package)}
+          <li class="border-b border-border last:border-b-0">
+            <label class="flex cursor-pointer items-start gap-3 px-3 py-2 transition-colors hover:bg-surface {picked.has(a.package) ? '' : 'opacity-55'}">
+              <input class="mt-0.5" type="checkbox" checked={picked.has(a.package)} onchange={() => togglePicked(a.package)} />
+              <AppIcon app={a} size={30} />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] font-medium">{a.name}</span>
+                <span class="block truncate font-mono text-[11px] text-muted">{a.package}</span>
+                {#if a.description}<span class="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted">{a.description}</span>{/if}
+              </span>
+              <span class="badge {SAFETY[a.safety].badge}">{SAFETY[a.safety].short}</span>
+            </label>
+          </li>
+        {/each}
+      </ul>
+    </div>
     {#if pending.action === 'uninstall'}
-      <p class="text-[13px] text-muted">{tr('Gỡ cho người dùng hiện tại (')}<code>--user {app.config.userId}</code>{tr('), dữ liệu được giữ lại. Có thể khôi phục ở tab “Đã gỡ”.')}</p>
+      <p class="mt-3 text-[13px] text-muted">{tr('Gỡ cho người dùng hiện tại (')}<code>--user {app.config.userId}</code>{tr('), dữ liệu được giữ lại. Có thể khôi phục ở tab “Đã gỡ”.')}</p>
     {/if}
     {#if app.config.autoBackupBeforeChange && (pending.action === 'uninstall' || pending.action === 'disable')}
       <p class="mt-2 text-[13px] text-muted">{tr('Hệ thống sẽ tự sao lưu trạng thái hiện tại trước khi thực hiện.')}</p>
@@ -437,8 +562,22 @@
   {/if}
   {#snippet footer()}
     <button class="btn" onclick={() => (pending = null)}>{tr('Huỷ')}</button>
-    <button class="btn {pending?.action === 'uninstall' ? 'btn-danger' : 'btn-primary'}" disabled={needsAck && !ack} onclick={confirm}>{tr('Xác nhận')}</button>
+    <button class="btn {pending?.action === 'uninstall' ? 'btn-danger' : 'btn-primary'}" disabled={chosen.length === 0 || (needsAck && !ack)} onclick={confirm}>{tr('Xác nhận')} ({chosen.length})</button>
   {/snippet}
+</Modal>
+
+<Modal open={!!installResults} title={tr('Kết quả cài app')} onclose={() => (installResults = null)} width={560}>
+  {#if installResults}
+    <ul class="space-y-2 text-[13px]">
+      {#each installResults as r (r.file)}
+        <li class="rounded-lg border border-border p-2">
+          <div class="flex items-center gap-1.5 font-medium"><Icon name={r.ok ? 'check' : 'alert'} size={14} />{r.file}</div>
+          <div class="mt-0.5 {r.ok ? 'text-muted' : 'text-danger'}">{r.ok ? tr('Đã cài ({apks} APK)', { apks: r.apks }) : installMsg(r.message)}</div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#snippet footer()}<button class="btn btn-primary" onclick={() => (installResults = null)}>{tr('Đóng')}</button>{/snippet}
 </Modal>
 
 <Modal open={!!failures} title={tr('Một số thao tác không thành công')} onclose={() => (failures = null)} width={560}>

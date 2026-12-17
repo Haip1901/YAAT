@@ -15,7 +15,7 @@
 
   const NAV: { id: Page; label: string; icon: 'apps' | 'wifi' | 'archive' | 'settings' | 'shield' | 'monitor' | 'phone' }[] = $derived([
     { id: 'device', label: tr('Thông tin thiết bị'), icon: 'phone' },
-    { id: 'apps', label: tr('Ứng dụng'), icon: 'apps' },
+    { id: 'apps', label: tr('Quản lý ứng dụng'), icon: 'apps' },
     { id: 'ads', label: tr('Xoá quảng cáo'), icon: 'shield' },
     { id: 'screen', label: tr('Phản chiếu'), icon: 'monitor' },
     { id: 'wifi', label: 'Wi-Fi ADB', icon: 'wifi' },
@@ -35,13 +35,13 @@
 
 {#key i18n.lang}
 <div class="flex h-full">
-  <nav class="flex w-[212px] shrink-0 flex-col gap-1 border-r border-border bg-surface px-3 py-4">
+  <nav class="flex w-[212px] shrink-0 flex-col gap-1 border-r border-border bg-surface px-3 py-4 shadow-[4px_0_14px_-8px_rgba(0,0,0,0.35)] relative z-20">
     <div class="mb-4 flex items-center gap-2 px-2 text-[15px] font-semibold">
       <img src="/icon.svg" alt="" class="h-8 w-8" draggable="false" />YAAT
     </div>
     {#each MAIN_NAV as n (n.id)}
       <button
-        class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left font-medium transition-colors {app.page === n.id ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-2 hover:text-text'}"
+        class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left font-medium transition-colors {app.page === n.id ? 'nav-item-active text-accent' : 'text-muted hover:bg-surface-2 hover:text-text'}"
         onclick={() => (app.page = n.id)}
       >
         <Icon name={n.icon} />{n.label}
@@ -49,7 +49,7 @@
     {/each}
     <div class="mt-auto"></div>
     <button
-      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left font-medium transition-colors {app.page === SETTINGS_NAV.id ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-2 hover:text-text'}"
+      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left font-medium transition-colors {app.page === SETTINGS_NAV.id ? 'nav-item-active text-accent' : 'text-muted hover:bg-surface-2 hover:text-text'}"
       onclick={() => (app.page = SETTINGS_NAV.id)}
     >
       <Icon name={SETTINGS_NAV.icon} />{SETTINGS_NAV.label}
@@ -58,7 +58,7 @@
   </nav>
 
   <main class="flex min-w-0 flex-1 flex-col">
-    <header class="flex items-center gap-3 border-b border-border bg-surface px-5 py-2.5">
+    <header class="flex items-center gap-3 border-b border-border bg-surface px-5 py-2.5 bar-raised relative z-10">
       <h1 class="text-[15px] font-semibold">{NAV.find((n) => n.id === app.page)?.label}</h1>
       <span class="flex-1"></span>
       <Icon name="phone" size={16} />
@@ -120,7 +120,7 @@
 <div class="pointer-events-none fixed top-14 right-4 z-50 flex w-80 flex-col gap-2">
   {#each app.toasts as t (t.id)}
     <div
-      class="pointer-events-auto flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-[13px] shadow-lg {t.kind === 'error' ? 'text-danger' : t.kind === 'ok' ? 'text-safe' : 'text-text'}"
+      class="pointer-events-auto flex items-start gap-2 card px-3 py-2.5 text-[13px] shadow-lg {t.kind === 'error' ? 'text-danger' : t.kind === 'ok' ? 'text-safe' : 'text-text'}"
       role="status"
     >
       <span class="selectable flex-1 break-words">{t.text}</span>

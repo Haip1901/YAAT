@@ -655,7 +655,7 @@ mod tests {
     fn app(pkg: &str) -> AppInfo {
         AppInfo {
             package: pkg.into(), kind: PkgKind::User, state: PkgState::Enabled, version_code: 1,
-            label: None, has_icon: false, safety: crate::uad::Safety::Unknown, uad_list: None,
+            label: None, has_icon: false, version_name: None, size_bytes: None, size_total: false, safety: crate::uad::Safety::Unknown, uad_list: None,
             description: None, dependencies: vec![], needed_by: vec![],
         }
     }

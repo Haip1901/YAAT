@@ -33,6 +33,11 @@ pub struct AppInfo {
     pub version_code: u64,
     pub label: Option<String>,
     pub has_icon: bool,
+    pub version_name: Option<String>,
+    /// Bytes shown to the user: apk + data + cache when Android reports it, else the apk files only.
+    pub size_bytes: Option<u64>,
+    /// True when `size_bytes` includes data and cache.
+    pub size_total: bool,
     pub safety: Safety,
     pub uad_list: Option<String>,
     pub description: Option<String>,
@@ -141,9 +146,18 @@ pub async fn load_apps(
         .into_iter()
         .map(|r| {
             let u = uad.get(&r.name);
+            let meta = icons.meta(&r.name);
+            let (size_bytes, size_total) = match &meta {
+                Some(m) if m.total_bytes > 0 => (Some(m.total_bytes as u64), true),
+                Some(m) if m.apk_bytes > 0 => (Some(m.apk_bytes as u64), false),
+                _ => (None, false),
+            };
             AppInfo {
                 label: icons.label(&r.name),
                 has_icon: icons.has_icon(&r.name),
+                version_name: meta.and_then(|m| m.version_name),
+                size_bytes,
+                size_total,
                 safety: u.map(|e| e.safety).unwrap_or(Safety::Unknown),
                 uad_list: u.map(|e| e.list.clone()),
                 description: u.map(|e| e.description.clone()).filter(|d| !d.is_empty()),

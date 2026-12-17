@@ -25,7 +25,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-6" onclick={onclose}>
     <div
-      class="card flex max-h-full w-full flex-col"
+      class="card card-modal flex max-h-full w-full flex-col"
       style="max-width:{width}px"
       role="dialog"
       aria-modal="true"

@@ -23,7 +23,8 @@ import java.nio.charset.StandardCharsets;
  * (so adaptive and vector icons are correct) as a framed binary stream.
  *
  * Frames (big endian):
- *   'I' u16 len + pkg, u16 len + label, u32 len + png
+ *   'I' u16 len + pkg, u16 len + label, u32 len + png, u16 len + versionName, i64 apkBytes, i64 totalBytes
+ *       (apkBytes = all APK files of the app; totalBytes = apk + data + cache, -1 when Android refuses to tell)
  *   'S' u16 len + pkg, u32 len + text   (--scan: "key\tvalue\n" lines, see emitScan)
  *   'E' u16 len + pkg, u16 len + message
  *   'Z' end
@@ -86,6 +87,7 @@ public final class Helper {
                 writeStr(out, label == null ? pkg : label.toString());
                 out.writeInt(png.length);
                 out.write(png);
+                writeMeta(out, pm, pkg, info);
             } catch (Throwable t) {
                 out.writeByte('E');
                 writeStr(out, pkg);
@@ -96,6 +98,64 @@ public final class Helper {
         out.writeByte('Z');
         out.flush();
         System.exit(0); // the main looper thread would otherwise keep the process alive
+    }
+
+    /** versionName + sizes. Never throws: missing values become "" / -1. */
+    private static void writeMeta(DataOutputStream out, PackageManager pm, String pkg, ApplicationInfo info) throws IOException {
+        String version = "";
+        try {
+            PackageInfo pi = pm.getPackageInfo(pkg, MATCH_UNINSTALLED);
+            if (pi.versionName != null) version = pi.versionName;
+        } catch (Throwable ignored) {
+        }
+        writeStr(out, version);
+        long apk = apkBytes(info);
+        out.writeLong(apk);
+        out.writeLong(totalBytes(pkg, apk));
+    }
+
+    private static long apkBytes(ApplicationInfo info) {
+        long sum = 0;
+        try {
+            if (info.sourceDir != null) sum += new java.io.File(info.sourceDir).length();
+            if (info.splitSourceDirs != null) {
+                for (String d : info.splitSourceDirs) sum += new java.io.File(d).length();
+            }
+        } catch (Throwable ignored) {
+        }
+        return sum;
+    }
+
+    private static Object storageStats;
+    private static boolean storageStatsTried;
+
+    /**
+     * apk + data + cache via StorageStatsManager (hidden behind reflection: not in the API 23 jar the
+     * helper is compiled against). The shell user may be refused on some builds: then -1.
+     */
+    private static long totalBytes(String pkg, long apk) {
+        try {
+            if (!storageStatsTried) {
+                storageStatsTried = true;
+                Class<?> at = Class.forName("android.app.ActivityThread");
+                Object thread = at.getMethod("systemMain").invoke(null);
+                Context ctx = (Context) at.getMethod("getSystemContext").invoke(thread);
+                storageStats = ctx.getSystemService("storagestats");
+            }
+            if (storageStats == null) return -1;
+            java.util.UUID defaultUuid = java.util.UUID.fromString("41217664-9172-527a-b3d5-edabb50a7d69");
+            Object st = storageStats.getClass()
+                    .getMethod("queryStatsForPackage", java.util.UUID.class, String.class, android.os.UserHandle.class)
+                    .invoke(storageStats, defaultUuid, pkg, android.os.Process.myUserHandle());
+            Class<?> c = st.getClass();
+            long app = (Long) c.getMethod("getAppBytes").invoke(st);
+            long data = (Long) c.getMethod("getDataBytes").invoke(st);
+            long cache = (Long) c.getMethod("getCacheBytes").invoke(st);
+            // getDataBytes already includes the cache; getAppBytes is the code. Keep the larger apk figure.
+            return Math.max(app, apk) + data;
+        } catch (Throwable t) {
+            return -1;
+        }
     }
 
     private static void kv(StringBuilder sb, String key, Object value) {

@@ -43,7 +43,7 @@ const KNOWN: [string, string, Safety, 'user' | 'system', string][] = [
 function makeApps(): AppInfo[] {
   const out: AppInfo[] = KNOWN.map(([p, , s, kind, d], i) => ({
     package: p, kind, state: i === 6 ? 'uninstalled' : i === 7 ? 'disabled' : 'enabled', versionCode: 100 + i,
-    label: null, hasIcon: false, safety: s, uadList: kind === 'system' ? 'Oem' : 'Misc', description: d || null,
+    label: null, hasIcon: false, versionName: null, sizeBytes: null, sizeTotal: false, safety: s, uadList: kind === 'system' ? 'Oem' : 'Misc', description: d || null,
     dependencies: i === 1 ? ['com.google.android.gsf'] : [], neededBy: i === 2 ? ['com.google.android.youtube', 'com.android.vending'] : [],
   }));
   const words = ['camera', 'gallery', 'clock', 'notes', 'music', 'video', 'cloud', 'theme', 'wallet', 'health', 'game', 'store'];
@@ -52,7 +52,7 @@ function makeApps(): AppInfo[] {
     const safety = (['safe', 'advanced', 'expert', 'danger', 'unknown'] as Safety[])[i % 5];
     out.push({
       package: `com.vendor.${w}${i}`, kind: i % 4 === 0 ? 'user' : 'system', state: i % 17 === 0 ? 'disabled' : i % 23 === 0 ? 'uninstalled' : 'enabled',
-      versionCode: i, label: null, hasIcon: false, safety, uadList: safety === 'unknown' ? null : 'Oem',
+      versionCode: i, label: null, hasIcon: false, versionName: null, sizeBytes: null, sizeTotal: false, safety, uadList: safety === 'unknown' ? null : 'Oem',
       description: safety === 'unknown' ? null : `Vendor ${w} component #${i}.`, dependencies: [], neededBy: [],
     });
   }
@@ -151,6 +151,9 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
             package: a.package,
             label: names.get(a.package) ?? a.package.split('.').pop()!.replace(/^./, (c) => c.toUpperCase()),
             hasIcon: true,
+            versionName: `${1 + (i % 5)}.${i % 9}.${i % 4}`,
+            sizeBytes: (3 + ((i * 7919) % 400)) * 1e6,
+            sizeTotal: i % 3 !== 0,
           }));
           emit('icons:ready', batch);
           emit('icons:progress', { done: i + batch.length, total: apps.length });
@@ -160,6 +163,19 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return apps.length;
     }
     case 'clear_icon_cache': return null;
+    case 'pick_install_files': return ['C:\\Users\\you\\Downloads\\Spotify_9.0.apkm'];
+    case 'install_packages': {
+      const out = [];
+      for (const p of args.paths as string[]) {
+        const file = p.split(/[\\/]/).pop()!;
+        emit('install:stage', { file, stage: 'Đang đọc cấu hình máy' });
+        await sleep(400);
+        emit('install:stage', { file, stage: 'Đang cài 4 file APK' });
+        await sleep(700);
+        out.push(file.includes('bad') ? { ok: false, message: 'Đã có bản cài với chữ ký khác (ví dụ bản Play Store). Gỡ app cũ rồi cài lại (mất dữ liệu app). (Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE])', apks: 0, obb: 0, file } : { ok: true, message: 'Success', apks: file.endsWith('.apk') ? 1 : 4, obb: 0, file });
+      }
+      return out;
+    }
     case 'apply_action': {
       const set = new Set<string>(args.packages);
       const st = { uninstall: 'uninstalled', disable: 'disabled', enable: 'enabled', restore: 'enabled' }[args.action as string] as AppInfo['state'];

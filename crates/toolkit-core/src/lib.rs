@@ -10,6 +10,7 @@ pub mod deviceinfo;
 pub mod fastboot;
 pub mod error;
 pub mod helper;
+pub mod install;
 pub mod icons;
 pub mod packages;
 pub mod platform_tools;

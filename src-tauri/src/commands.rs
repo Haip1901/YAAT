@@ -96,6 +96,9 @@ struct IconReady {
     package: String,
     label: Option<String>,
     has_icon: bool,
+    version_name: Option<String>,
+    size_bytes: Option<u64>,
+    size_total: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -141,15 +144,24 @@ pub async fn fetch_icons(app: AppHandle, state: St<'_>, serial: String) -> Resul
         let result = helper::fetch(&tk.adb, &serial2, &names, |msg| {
             done += 1;
             match msg {
-                helper::Msg::Icon { package, label, png } => {
+                helper::Msg::Icon { package, label, png, meta } => {
                     let v = versions.get(&package).copied().unwrap_or(0);
                     let has_icon = !png.is_empty();
-                    let _ = tk.icons.put(&package, v, Some(label.clone()), has_icon.then_some(&png[..]));
-                    batch.push(IconReady { package, label: Some(label), has_icon });
+                    let version_name = Some(meta.version_name.clone()).filter(|s| !s.is_empty());
+                    let (size_bytes, size_total) = if meta.total_bytes > 0 {
+                        (Some(meta.total_bytes as u64), true)
+                    } else if meta.apk_bytes > 0 {
+                        (Some(meta.apk_bytes as u64), false)
+                    } else {
+                        (None, false)
+                    };
+                    let m = toolkit_core::icons::AppMeta { version_name: version_name.clone(), apk_bytes: meta.apk_bytes, total_bytes: meta.total_bytes };
+                    let _ = tk.icons.put(&package, v, Some(label.clone()), has_icon.then_some(&png[..]), Some(m));
+                    batch.push(IconReady { package, label: Some(label), has_icon, version_name, size_bytes, size_total });
                 }
                 helper::Msg::Failed { package, .. } => {
                     let v = versions.get(&package).copied().unwrap_or(0);
-                    let _ = tk.icons.put(&package, v, None, None);
+                    let _ = tk.icons.put(&package, v, None, None, None);
                 }
                 helper::Msg::Scan { .. } => {}
             }
@@ -916,4 +928,34 @@ pub async fn fastboot_reboot(state: St<'_>, serial: String, mode: String) -> Res
 #[tauri::command]
 pub async fn samsung_at_info(port: String) -> Result<toolkit_core::samsung_at::SamsungAt> {
     toolkit_core::samsung_at::query(port).await
+}
+
+// ---------- install apk / apkm / xapk ----------
+
+#[tauri::command]
+pub async fn pick_install_files() -> Result<Vec<String>> {
+    tokio::task::spawn_blocking(toolkit_core::install::pick_files_blocking)
+        .await
+        .map_err(|e| toolkit_core::Error::other(e.to_string()))?
+}
+
+/// Installs the files one after another, emitting `install:stage` ({ file, stage }) while it works.
+#[tauri::command]
+pub async fn install_packages(app: AppHandle, state: St<'_>, serial: String, paths: Vec<String>) -> Result<Vec<toolkit_core::install::InstallOutcome>> {
+    let mut results = Vec::new();
+    for p in paths {
+        let path = std::path::PathBuf::from(&p);
+        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let a = app.clone();
+        let f2 = file.clone();
+        let res = toolkit_core::install::install(&state.tk.adb, &serial, &path, move |stage| {
+            let _ = a.emit("install:stage", serde_json::json!({ "file": f2, "stage": stage }));
+        })
+        .await;
+        results.push(match res {
+            Ok(o) => o,
+            Err(e) => toolkit_core::install::InstallOutcome { ok: false, message: e.to_string(), apks: 0, obb: 0, file },
+        });
+    }
+    Ok(results)
 }

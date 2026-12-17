@@ -3,7 +3,7 @@
 //! many packages; no APK pulling, no app installation.
 //!
 //! Wire format (big endian): repeated frames
-//!   'I' u16 len + pkg, u16 len + label, u32 len + png
+//!   'I' u16 len + pkg, u16 len + label, u32 len + png, u16 len + versionName, i64 apkBytes, i64 totalBytes
 //!   'S' u16 len + pkg, u32 len + text   (scan mode, "key\tvalue\n" lines)
 //!   'E' u16 len + pkg, u16 len + message
 //!   'Z' end of stream
@@ -57,9 +57,17 @@ pub async fn ensure_pushed(adb: &Adb, serial: &str) -> Result<String> {
     Ok(remote)
 }
 
+/// Version and sizes reported next to each icon. A size of -1 means Android would not tell.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Meta {
+    pub version_name: String,
+    pub apk_bytes: i64,
+    pub total_bytes: i64,
+}
+
 #[derive(Debug)]
 pub enum Msg {
-    Icon { package: String, label: String, png: Vec<u8> },
+    Icon { package: String, label: String, png: Vec<u8>, meta: Meta },
     Failed { package: String, message: String },
     Scan { package: String, blob: String },
 }
@@ -88,7 +96,10 @@ pub async fn read_frames<R: AsyncRead + Unpin>(r: &mut R, mut on_msg: impl FnMut
                 }
                 let mut png = vec![0u8; len];
                 r.read_exact(&mut png).await?;
-                on_msg(Msg::Icon { package, label, png });
+                let version_name = read_str(r).await?;
+                let apk_bytes = r.read_i64().await?;
+                let total_bytes = r.read_i64().await?;
+                on_msg(Msg::Icon { package, label, png, meta: Meta { version_name, apk_bytes, total_bytes } });
             }
             b'S' => {
                 let package = read_str(r).await?;
@@ -212,6 +223,10 @@ mod tests {
         v.extend(label.as_bytes());
         v.extend((png.len() as u32).to_be_bytes());
         v.extend(png);
+        v.extend(3u16.to_be_bytes());
+        v.extend(b"1.2");
+        v.extend(1000i64.to_be_bytes());
+        v.extend((-1i64).to_be_bytes());
         v
     }
 
@@ -229,7 +244,8 @@ mod tests {
         assert!(done);
         assert_eq!(got.len(), 2);
         match &got[0] {
-            Msg::Icon { package, label, png } => {
+            Msg::Icon { package, label, png, meta } => {
+                assert_eq!(*meta, Meta { version_name: "1.2".into(), apk_bytes: 1000, total_bytes: -1 });
                 assert_eq!(package, "com.a");
                 assert_eq!(label, "Ứng dụng 😀");
                 assert_eq!(png, b"\x89PNGxx");

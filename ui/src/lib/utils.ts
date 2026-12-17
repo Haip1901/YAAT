@@ -25,6 +25,13 @@ export function toClient(a: AppInfo): ClientApp {
   };
 }
 
+export function fmtSize(n: number | null | undefined): string {
+  if (n == null || n <= 0) return '';
+  if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)} GB`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
+  return `${Math.max(1, Math.round(n / 1e3))} KB`;
+}
+
 export const SAFETY: Record<Safety, { label: string; short: string; desc: string; badge: string; rank: number }> = {
   safe: {
     label: 'Safe',

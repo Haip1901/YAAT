@@ -3,7 +3,7 @@ import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   Action, AdbStatus, ApplyOutcome, BackupMeta, Config, Device, QrSession,
-  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo, SamsungAt, UpdateInfo,
+  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo, SamsungAt, UpdateInfo, InstallOutcome,
 } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -89,6 +89,8 @@ export const api = {
     call<ActionResult[]>('ads_apply', { serial, packages, action }),
   adsIgnore: (pkg: string) => call<DbInfo>('ads_ignore', { package: pkg }),
   adsDbInfo: () => call<DbInfo>('ads_db_info'),
+  pickInstallFiles: () => call<string[]>('pick_install_files'),
+  installPackages: (serial: string, paths: string[]) => call<InstallOutcome[]>('install_packages', { serial, paths }),
   adsDbExport: () => call<string>('ads_db_export'),
   adsDbAdd: (pkg: string, note: string) => call<DbInfo>('ads_db_add', { package: pkg, note }),
   phoneInfo: (serial: string) => call<PhoneInfo>('phone_info', { serial }),

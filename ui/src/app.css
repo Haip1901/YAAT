@@ -22,6 +22,11 @@
   --unknown: #5f6b7d;
   --unknown-soft: #e8ebef;
   color-scheme: light;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.07), 0 1px 3px rgba(16, 24, 40, 0.05);
+  --shadow-md: 0 4px 10px -2px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 18px 40px -10px rgba(16, 24, 40, 0.28), 0 6px 14px -6px rgba(16, 24, 40, 0.12);
+  --hi: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --glow: rgba(11, 143, 106, 0.1);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -45,6 +50,11 @@
     --unknown: #8b95a7;
     --unknown-soft: #232934;
     color-scheme: dark;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 6px 14px -2px rgba(0, 0, 0, 0.5), 0 2px 5px -2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 22px 50px -10px rgba(0, 0, 0, 0.75), 0 8px 18px -6px rgba(0, 0, 0, 0.5);
+    --hi: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --glow: rgba(52, 211, 153, 0.1);
   }
 }
 :root[data-theme='dark'] {
@@ -68,6 +78,11 @@
   --unknown: #8b95a7;
   --unknown-soft: #232934;
   color-scheme: dark;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 14px -2px rgba(0, 0, 0, 0.5), 0 2px 5px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 22px 50px -10px rgba(0, 0, 0, 0.75), 0 8px 18px -6px rgba(0, 0, 0, 0.5);
+  --hi: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glow: rgba(52, 211, 153, 0.1);
 }
 
 @theme inline {
@@ -102,7 +117,11 @@ body,
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(900px 520px at 8% -8%, var(--glow), transparent 62%),
+    radial-gradient(700px 480px at 100% 100%, var(--glow), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -143,45 +162,63 @@ button:disabled {
   gap: 6px;
   height: 32px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface), white 5%), var(--surface));
+  box-shadow: var(--hi), var(--shadow-sm);
   color: var(--text);
   font-weight: 500;
   white-space: nowrap;
-  transition: background-color 0.12s, border-color 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, box-shadow 0.15s, transform 0.12s, filter 0.12s;
 }
 .btn:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: linear-gradient(180deg, var(--surface), var(--surface-2));
+  box-shadow: var(--hi), var(--shadow-md);
+  transform: translateY(-1px);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent), white 16%), var(--accent));
+  border-color: color-mix(in srgb, var(--accent), black 12%);
   color: var(--accent-fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px -6px color-mix(in srgb, var(--accent), transparent 25%);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.08);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent), white 20%), color-mix(in srgb, var(--accent), white 4%));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 10px 20px -6px color-mix(in srgb, var(--accent), transparent 15%);
+  filter: none;
 }
 .btn-danger {
-  background: var(--danger);
-  border-color: var(--danger);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--danger), white 14%), var(--danger));
+  border-color: color-mix(in srgb, var(--danger), black 12%);
   color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 14px -6px color-mix(in srgb, var(--danger), transparent 25%);
 }
 .btn-danger:hover:not(:disabled) {
-  background: var(--danger);
-  filter: brightness(1.08);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--danger), white 18%), color-mix(in srgb, var(--danger), white 3%));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 20px -6px color-mix(in srgb, var(--danger), transparent 15%);
+  filter: none;
 }
 .btn-ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  box-shadow: none;
+  transform: none;
 }
 .input {
   height: 32px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface), black 3%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
   color: var(--text);
   min-width: 0;
 }
@@ -189,9 +226,20 @@ button:disabled {
   color: var(--muted);
 }
 .card {
-  background: var(--surface);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface), white 3.5%), var(--surface) 60%);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
+  box-shadow: var(--hi), var(--shadow-md);
+}
+.card-modal {
+  box-shadow: var(--hi), var(--shadow-lg);
+}
+.nav-item-active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft), white 6%), var(--accent-soft));
+  box-shadow: var(--hi), 0 4px 12px -4px color-mix(in srgb, var(--accent), transparent 55%);
+}
+.bar-raised {
+  box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.35);
 }
 .badge {
   display: inline-flex;
@@ -224,7 +272,8 @@ select.input {
   padding: 0 28px 0 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background-color: var(--surface);
+  background-color: color-mix(in srgb, var(--surface), black 3%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a919c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;

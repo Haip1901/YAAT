@@ -92,7 +92,7 @@
   </section>
 
   {#if progress && busy}
-    <div class="mb-4 rounded-xl border border-border bg-surface p-3 text-[13px]">{tr('Đang khôi phục… {done}/{total}', { done: progress.done, total: progress.total })}</div>
+    <div class="mb-4 card p-3 text-[13px]">{tr('Đang khôi phục… {done}/{total}', { done: progress.done, total: progress.total })}</div>
   {/if}
 
   <div class="mb-2 flex items-center justify-between">
