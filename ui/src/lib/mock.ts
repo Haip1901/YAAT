@@ -10,6 +10,11 @@ export function mockListen<T>(event: string, cb: (p: T) => void): Promise<() => 
   return Promise.resolve(() => bus.get(event)!.delete(cb));
 }
 const emit = (event: string, payload: unknown) => bus.get(event)?.forEach((cb) => cb(payload));
+let fpsTimer: ReturnType<typeof setInterval> | undefined;
+let perfTimer: ReturnType<typeof setInterval> | undefined;
+let calibrated = false;
+let batFix = { flip: false, scale: 1, dual: false };
+let gpuApkInstalled = false;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const devices: Device[] = [
@@ -162,6 +167,60 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       })();
       return apps.length;
     }
+    case 'perf_info': return { soc: 'SM8650', gpuName: 'Adreno (TM) 750', android: '16', clusters: [{ cores: [0, 1], maxKhz: 2265600 }, { cores: [2, 3, 4], maxKhz: 2707200 }, { cores: [5, 6], maxKhz: 3014400 }, { cores: [7], maxKhz: 3300000 }] };
+    case 'perf_start': {
+      if (perfTimer) clearInterval(perfTimer);
+      let n = 0;
+      perfTimer = setInterval(() => {
+        n++;
+        const wave = (p: number, a: number) => Math.max(0, Math.min(100, 30 + a * Math.sin(n / p) + Math.random() * 18));
+        const cores = Array.from({ length: 8 }, (_, i) => ({ load: wave(3 + i, 25 + (i > 4 ? 15 : 0)), khz: [2035200, 2035200, 2707200, 2707200, 2707200, 2707200, 2707200, 2745600][i] }));
+        emit('perf:sample', {
+          up: 3_400_000 + n, cpu: cores.reduce((t, c) => t + c.load, 0) / 8, cores,
+          memTotalKb: 15_700_000, memAvailKb: 4_500_000 - Math.round(Math.sin(n / 9) * 300_000), swapTotalKb: 16_777_216, swapFreeKb: 9_500_000, swapCachedKb: 17_000,
+          gpu: { khz: gpuApkInstalled ? 305000 : null, load: wave(5, 20) },
+          battery: (() => { const raw = -(0.3 + Math.random() * 0.3); const f = (batFix.flip ? -1 : 1) * batFix.scale * (batFix.dual ? 2 : 1); return { level: 89, mv: 4190, powerW: 4.19 * raw * f, currentMa: raw * 1000 * f, tempC: 30.4, status: 'Discharging', calibrated, fix: batFix }; })(),
+          temps: [{ name: 'cpu-0-0-0', c: 35.6 + Math.sin(n / 10) }, { name: 'gpuss-0', c: 33.1 }, { name: 'battery', c: 30.4 }, { name: 'skin-msm', c: 41.6 }, { name: 'ddr', c: 62.0 }, { name: 'pm8550b-tz', c: 48.5 }, { name: 'xo-therm', c: 36.0 }],
+          socC: 35.6 + Math.sin(n / 10),
+          top: n % 3 === 1 ? [{ name: 'system_server', cpu: 31.4 }, { name: 'com.android.systemui', cpu: 22.1 }, { name: 'surfaceflinger', cpu: 17.0 }, { name: 'com.android.chrome', cpu: 8.3 }] : null,
+        });
+      }, Math.max(250, Number(args.intervalMs) || 1000));
+      return null;
+    }
+    case 'fps_start': {
+      if (fpsTimer) clearInterval(fpsTimer);
+      let n = 0;
+      fpsTimer = setInterval(() => {
+        n++;
+        const fps = Math.round(Math.max(20, Math.min(97, 84 + 12 * Math.sin(n / 7) - (n % 23 === 0 ? 40 : 0) + Math.random() * 4)));
+        const ft = Array.from({ length: fps }, () => 1000 / fps + (Math.random() - 0.5) * 3 + (Math.random() < 0.02 ? 25 : 0));
+        emit('fps:sample', {
+          sec: n, package: args.package || 'com.pubg.krmobile', fps, avgFrameMs: 1000 / fps, maxFrameMs: Math.max(...ft), jank: n % 23 === 0 ? 1 : 0, bigJank: 0,
+          dropped: Math.random() < 0.05 ? 1 : 0, frameMs: ft.map((x) => Math.round(x * 100) / 100), gaps: 0, tsFps: fps - 1 + Math.random() * 2, api: n > 3 ? 'OpenGL ES' : null,
+        });
+      }, 1000);
+      return null;
+    }
+    case 'fps_stop': if (fpsTimer) clearInterval(fpsTimer); fpsTimer = undefined; return null;
+    case 'save_download': return 'C:\\Users\\hai\\Downloads\\' + args.name;
+    case 'perf_stop': if (perfTimer) clearInterval(perfTimer); perfTimer = undefined; return null;
+    case 'perf_calibrate': await sleep(1500); calibrated = true; return { sign: 1, medianMa: 1850, samples: 16 };
+    case 'perf_battery_fix': batFix = { ...(args.fix as typeof batFix) }; calibrated = true; return null;
+    case 'perf_calibration_clear': calibrated = false; batFix = { flip: false, scale: 1, dual: false }; return null;
+    case 'gpu_apk_status': return { available: true, installed: gpuApkInstalled, upToDate: true };
+    case 'gpu_apk_install': await sleep(1200); gpuApkInstalled = true; return 'Success';
+    case 'gpu_apk_uninstall': await sleep(500); gpuApkInstalled = false; return null;
+    case 'tuning_status': return { shizukuInstalled: true, shizukuRunning: false, shizukuScript: true, shizukuLib: '/data/app/~~qR-wdd1D7fBBzIP4y32lxw==/moe.shizuku.privileged.api-l5-QSo3mNdm_TGHkEruPQg==/lib/arm64/libshizuku.so', sceneInstalled: true, sceneScript: false };
+    case 'shizuku_start': await sleep(600); return 'info: shizuku_starter exit with 0';
+    case 'scene_activate': throw new Error('Chưa có up.sh của Scene: mở Scene, chọn chế độ ADB/Shizuku một lần để nó tạo file, rồi thử lại.');
+    case 'trim_caches': await sleep(700); return '';
+    case 'dexopt_start': {
+      const pkgs = ['com.android.chrome', 'com.google.android.youtube', 'com.facebook.katana', 'com.zhiliaoapp.musically'];
+      pkgs.forEach((p, i) => setTimeout(() => emit('dexopt:line', `Success: ${p}`), 500 * (i + 1)));
+      setTimeout(() => emit('dexopt:done', { ok: true, cancelled: false, error: null }), 500 * (pkgs.length + 1));
+      return null;
+    }
+    case 'dexopt_cancel': return null;
     case 'clear_icon_cache': return null;
     case 'pick_install_files': return ['C:\\Users\\you\\Downloads\\Spotify_9.0.apkm'];
     case 'install_packages': {

@@ -3,7 +3,7 @@ export type PkgKind = 'user' | 'system';
 export type PkgState = 'enabled' | 'disabled' | 'uninstalled';
 export type Action = 'uninstall' | 'disable' | 'enable' | 'restore';
 export type RestoreMode = 'bringback' | 'exact';
-export type Page = 'device' | 'apps' | 'screen' | 'ads' | 'wifi' | 'backups' | 'settings';
+export type Page = 'device' | 'apps' | 'screen' | 'ads' | 'wifi' | 'backups' | 'perf' | 'settings';
 
 export interface Device {
   serial: string;
@@ -299,3 +299,60 @@ export interface SamsungAt {
   port: string; model: string | null; versions: [string, string][]; serial: string | null; imei: string | null; imei2: string | null; bit: string | null;
   uniqueNumber: string | null; mcc: string | null; mnc: string | null; usbMode: string | null; lock: string | null; raw: string;
 }
+
+export interface PerfCore { load: number; khz: number }
+export interface PerfSample {
+  up: number;
+  cpu: number | null;
+  cores: PerfCore[];
+  memTotalKb: number;
+  memAvailKb: number;
+  swapTotalKb: number;
+  swapFreeKb: number;
+  swapCachedKb: number;
+  gpu: { khz: number | null; load: number | null } | null;
+  battery: { level: number | null; mv: number | null; powerW: number | null; tempC: number | null; status: string | null; calibrated?: boolean; fix?: BatteryFix | null; currentMa?: number | null } | null;
+  temps: { name: string; c: number }[];
+  socC: number | null;
+  top: { name: string; cpu: number }[] | null;
+}
+export interface PerfInfo {
+  soc: string;
+  gpuName: string | null;
+  android: string;
+  clusters: { cores: number[]; maxKhz: number }[];
+}
+export type DexoptMode = 'background' | 'speed-profile' | 'speed' | 'everything' | 'reset';
+export interface GpuApkStatus {
+  available: boolean;
+  installed: boolean;
+  upToDate: boolean;
+}
+
+export interface HelperStatus {
+  shizukuInstalled: boolean;
+  shizukuRunning: boolean;
+  shizukuScript: boolean;
+  shizukuLib: string | null;
+  sceneInstalled: boolean;
+  sceneScript: boolean;
+}
+
+export interface Calibration { sign: number; medianMa: number; samples: number; }
+
+export interface FpsSample {
+  sec: number;
+  package: string | null;
+  fps: number;
+  avgFrameMs: number;
+  maxFrameMs: number;
+  jank: number;
+  bigJank: number;
+  dropped: number;
+  frameMs: number[];
+  gaps: number;
+  tsFps: number | null;
+  api: string | null;
+}
+
+export interface BatteryFix { flip: boolean; scale: number; dual: boolean; }

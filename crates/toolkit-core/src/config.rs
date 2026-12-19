@@ -37,6 +37,9 @@ pub struct Config {
     pub accent: String,
     /// Tint the background with the accent (Material You / Monet look).
     pub monet: bool,
+    /// Battery current sign per device serial, from the "calibrate" button of the hardware monitor:
+    /// Per phone (serial): how to read the battery current (sign, x10, dual cell).
+    pub battery_fix: std::collections::BTreeMap<String, crate::perf::BatteryFix>,
 }
 
 impl Default for Config {
@@ -59,6 +62,7 @@ impl Default for Config {
             language: "auto".into(),
             accent: String::new(),
             monet: false,
+            battery_fix: Default::default(),
         }
     }
 }

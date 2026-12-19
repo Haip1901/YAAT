@@ -3,7 +3,7 @@ import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   Action, AdbStatus, ApplyOutcome, BackupMeta, Config, Device, QrSession,
-  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo, SamsungAt, UpdateInfo, InstallOutcome,
+  RestoreMode, RestoreOutcome, AppInfo, UpdateOutcome, ActionResult, AdsAction, DbInfo, ScanReport, FirewallStatus, ToolsStatus, ToolsOutcome, ScrcpyOptions, ScrcpyStatus, ScrcpyOutcome, Diagnosis, DeviceInfo, PhoneInfo, UsbDevice, FastbootInfo, SamsungAt, UpdateInfo, InstallOutcome, PerfInfo, HelperStatus, GpuApkStatus, DexoptMode, Calibration, BatteryFix,
 } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -90,6 +90,24 @@ export const api = {
   adsIgnore: (pkg: string) => call<DbInfo>('ads_ignore', { package: pkg }),
   adsDbInfo: () => call<DbInfo>('ads_db_info'),
   pickInstallFiles: () => call<string[]>('pick_install_files'),
+  perfInfo: (serial: string) => call<PerfInfo>('perf_info', { serial }),
+  fpsStart: (serial: string, pkg?: string) => call<void>('fps_start', { serial, package: pkg || null }),
+  fpsStop: () => call<void>('fps_stop'),
+  saveDownload: (name: string, content: string) => call<string>('save_download', { name, content }),
+  perfCalibrate: (serial: string, charging: boolean) => call<Calibration>('perf_calibrate', { serial, charging }),
+  perfBatteryFix: (serial: string, fix: BatteryFix) => call<void>('perf_battery_fix', { serial, fix }),
+  perfCalibrationClear: (serial: string) => call<void>('perf_calibration_clear', { serial }),
+  gpuApkStatus: (serial: string) => call<GpuApkStatus>('gpu_apk_status', { serial }),
+  gpuApkInstall: (serial: string) => call<string>('gpu_apk_install', { serial }),
+  gpuApkUninstall: (serial: string) => call<void>('gpu_apk_uninstall', { serial }),
+  perfStart: (serial: string, intervalMs?: number) => call<void>('perf_start', { serial, intervalMs }),
+  perfStop: () => call<void>('perf_stop'),
+  tuningStatus: (serial: string) => call<HelperStatus>('tuning_status', { serial }),
+  shizukuStart: (serial: string) => call<string>('shizuku_start', { serial }),
+  sceneActivate: (serial: string) => call<string>('scene_activate', { serial }),
+  trimCaches: (serial: string) => call<string>('trim_caches', { serial }),
+  dexoptStart: (serial: string, mode: DexoptMode, pkg: string | null) => call<void>('dexopt_start', { serial, mode, package: pkg }),
+  dexoptCancel: () => call<void>('dexopt_cancel'),
   installPackages: (serial: string, paths: string[]) => call<InstallOutcome[]>('install_packages', { serial, paths }),
   adsDbExport: () => call<string>('ads_db_export'),
   adsDbAdd: (pkg: string, note: string) => call<DbInfo>('ads_db_add', { package: pkg, note }),

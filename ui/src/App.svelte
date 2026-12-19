@@ -11,11 +11,13 @@
   import Screen from './pages/Screen.svelte';
   import Wifi from './pages/Wifi.svelte';
   import Backups from './pages/Backups.svelte';
+  import Perf from './pages/Perf.svelte';
   import Settings from './pages/Settings.svelte';
 
-  const NAV: { id: Page; label: string; icon: 'apps' | 'wifi' | 'archive' | 'settings' | 'shield' | 'monitor' | 'phone' }[] = $derived([
+  const NAV: { id: Page; label: string; icon: 'apps' | 'wifi' | 'archive' | 'settings' | 'shield' | 'monitor' | 'phone' | 'chip' }[] = $derived([
     { id: 'device', label: tr('Thông tin thiết bị'), icon: 'phone' },
     { id: 'apps', label: tr('Quản lý ứng dụng'), icon: 'apps' },
+    { id: 'perf', label: tr('Giám sát phần cứng'), icon: 'chip' },
     { id: 'ads', label: tr('Xoá quảng cáo'), icon: 'shield' },
     { id: 'screen', label: tr('Phản chiếu'), icon: 'monitor' },
     { id: 'wifi', label: 'Wi-Fi ADB', icon: 'wifi' },
@@ -111,6 +113,7 @@
       {:else if app.page === 'ads'}<Ads />
       {:else if app.page === 'wifi'}<Wifi />
       {:else if app.page === 'backups'}<Backups />
+      {:else if app.page === 'perf'}<Perf />
       {:else}<Settings />{/if}
     </div>
   </main>

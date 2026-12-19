@@ -2,12 +2,14 @@ package tk;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.os.BatteryManager;
 import android.os.Looper;
 
 import java.io.BufferedOutputStream;
@@ -28,6 +30,8 @@ import java.nio.charset.StandardCharsets;
  *   'S' u16 len + pkg, u32 len + text   (--scan: "key\tvalue\n" lines, see emitScan)
  *   'E' u16 len + pkg, u16 len + message
  *   'Z' end
+ * --battery [ms] is a different mode: text, not frames. Every period (default 1 s) one block of "key=value" lines
+ * ending with "#B" (level, mv, ua, temp, status, plugged), until stdout closes. Read by perf.rs.
  * Keep in sync with crates/toolkit-core/src/helper.rs.
  */
 public final class Helper {
@@ -35,6 +39,15 @@ public final class Helper {
     private static final int MATCH_UNINSTALLED = 0x00002000;
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && "--battery".equals(args[0])) {
+            long ms = 1000;
+            try {
+                if (args.length > 1) ms = Math.max(250, Math.min(10000, Long.parseLong(args[1])));
+            } catch (NumberFormatException ignored) {
+            }
+            batteryLoop(ms);
+            return;
+        }
         int size = 96;
         boolean scan = false;
         boolean labelsOnly = false;
@@ -208,14 +221,66 @@ public final class Helper {
     }
 
     /** systemMain() gives a system Context without needing an installed app. Hidden API, hence reflection. */
-    private static PackageManager packageManager() throws Exception {
+    private static Context systemContext() throws Exception {
         if (Looper.getMainLooper() == null) {
             Looper.prepareMainLooper();
         }
         Class<?> at = Class.forName("android.app.ActivityThread");
         Object thread = at.getMethod("systemMain").invoke(null);
-        Context ctx = (Context) at.getMethod("getSystemContext").invoke(thread);
-        return ctx.getPackageManager();
+        return (Context) at.getMethod("getSystemContext").invoke(thread);
+    }
+
+    private static PackageManager packageManager() throws Exception {
+        return systemContext().getPackageManager();
+    }
+
+    /**
+     * Battery numbers through the public BatteryManager API: they come from the system's health service,
+     * so they work even where the shell may not read /sys/class/power_supply (Xiaomi, Samsung...).
+     * Values the phone does not provide are simply left out.
+     */
+    private static void batteryLoop(long periodMs) throws Exception {
+        Context ctx = systemContext();
+        BatteryManager bm = null;
+        try {
+            bm = (BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
+        } catch (Throwable ignored) {
+        }
+        java.io.PrintStream ps = System.out;
+        while (true) {
+            StringBuilder sb = new StringBuilder();
+            if (bm != null) {
+                try {
+                    long ua = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                    if (ua != Long.MIN_VALUE && ua != 0) sb.append("ua=").append(ua).append('\n');
+                    int cap = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                    if (cap > 0 && cap <= 100) sb.append("level=").append(cap).append('\n');
+                    // charging state every period, from the same service as the current: it never lags behind it
+                    int st = bm.getIntProperty(6);
+                    if (st >= 2 && st <= 5) sb.append("status=").append(st).append('\n');
+                } catch (Throwable ignored) {
+                }
+            }
+            try {
+                Intent i = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (i != null) {
+                    sb.append("mv=").append(i.getIntExtra("voltage", 0)).append('\n');
+                    sb.append("temp=").append(i.getIntExtra("temperature", Integer.MIN_VALUE)).append('\n');
+                    sb.append("status=").append(i.getIntExtra("status", 1)).append('\n');
+                    sb.append("plugged=").append(i.getIntExtra("plugged", 0)).append('\n');
+                    int lv = i.getIntExtra("level", -1);
+                    int sc = i.getIntExtra("scale", 100);
+                    if (lv >= 0 && sc > 0 && sb.indexOf("level=") < 0) sb.append("level=").append(lv * 100 / sc).append('\n');
+                }
+            } catch (Throwable ignored) {
+            }
+            sb.append("#B\n");
+            ps.print(sb);
+            ps.flush();
+            if (ps.checkError()) break; // the computer side went away
+            Thread.sleep(periodMs);
+        }
+        System.exit(0);
     }
 
     private static byte[] render(Drawable d, int size) throws IOException {

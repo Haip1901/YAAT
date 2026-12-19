@@ -959,3 +959,175 @@ pub async fn install_packages(app: AppHandle, state: St<'_>, serial: String, pat
     }
     Ok(results)
 }
+
+// ---------- hardware monitor, optimisation, Shizuku / Scene ----------
+
+#[tauri::command]
+pub async fn perf_info(state: St<'_>, serial: String) -> Result<toolkit_core::perf::PerfInfo> {
+    toolkit_core::perf::info(&state.tk.adb, &serial).await
+}
+
+/// Starts the live sampler; emits `perf:sample` once per `interval_ms` (default 1 s) and `perf:end` when it stops.
+#[tauri::command]
+pub async fn perf_start(app: AppHandle, state: St<'_>, serial: String, interval_ms: Option<u64>) -> Result<()> {
+    let (tx, rx) = watch::channel(false);
+    if let Some(prev) = state.perf_cancel.lock().unwrap().replace(tx) {
+        let _ = prev.send(true);
+    }
+    let tk = state.tk.clone();
+    let a = app.clone();
+    let fix = tk.config.get().battery_fix.get(&serial).copied();
+    tauri::async_runtime::spawn(async move {
+        let a2 = a.clone();
+        let res = toolkit_core::perf::stream(&tk.adb, &serial, toolkit_core::perf::clamp_interval(interval_ms), fix, move |s| {
+            let _ = a2.emit("perf:sample", s);
+        }, rx)
+        .await;
+        let _ = a.emit("perf:end", res.err().map(|e| e.to_string()));
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn perf_stop(state: St<'_>) {
+    if let Some(tx) = state.perf_cancel.lock().unwrap().take() {
+        let _ = tx.send(true);
+    }
+}
+
+/// Saves an exported text file (CSV) into the Downloads folder and returns where it went.
+#[tauri::command]
+pub fn save_download(name: String, content: String) -> Result<String> {
+    Ok(toolkit_core::saveas::save_to_downloads(&name, &content)?.display().to_string())
+}
+
+/// Starts the game frame-rate reader; emits `fps:sample` once a second and `fps:end` when it stops.
+/// `package` pins one app, `None` follows whichever app is in front.
+#[tauri::command]
+pub async fn fps_start(app: AppHandle, state: St<'_>, serial: String, package: Option<String>) -> Result<()> {
+    let (tx, rx) = watch::channel(false);
+    if let Some(prev) = state.fps_cancel.lock().unwrap().replace(tx) {
+        let _ = prev.send(true);
+    }
+    let tk = state.tk.clone();
+    let a = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let a2 = a.clone();
+        let res = toolkit_core::fps::stream(&tk.adb, &serial, package, move |s| {
+            let _ = a2.emit("fps:sample", s);
+        }, rx)
+        .await;
+        let _ = a.emit("fps:end", res.err().map(|e| e.to_string()));
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn fps_stop(state: St<'_>) {
+    if let Some(tx) = state.fps_cancel.lock().unwrap().take() {
+        let _ = tx.send(true);
+    }
+}
+
+/// Works out which way this phone reports battery current and remembers it for this device.
+#[tauri::command]
+pub async fn perf_calibrate(state: St<'_>, serial: String, charging: bool) -> Result<toolkit_core::perf::Calibration> {
+    let c = toolkit_core::perf::calibrate(&state.tk.adb, &serial, charging).await?;
+    let mut cfg = state.tk.config.get();
+    let mut fix = cfg.battery_fix.get(&serial).copied().unwrap_or_default();
+    fix.flip = c.sign < 0;
+    cfg.battery_fix.insert(serial, fix);
+    state.tk.config.set(cfg)?;
+    Ok(c)
+}
+
+/// Saves the user's choices (flip sign, /10 or x10, dual cell) for this phone.
+#[tauri::command]
+pub fn perf_battery_fix(state: St<'_>, serial: String, fix: toolkit_core::perf::BatteryFix) -> Result<()> {
+    let mut cfg = state.tk.config.get();
+    cfg.battery_fix.insert(serial, fix);
+    state.tk.config.set(cfg)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn perf_calibration_clear(state: St<'_>, serial: String) -> Result<()> {
+    let mut cfg = state.tk.config.get();
+    cfg.battery_fix.remove(&serial);
+    state.tk.config.set(cfg)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn gpu_apk_status(state: St<'_>, serial: String) -> Result<toolkit_core::gpuapk::Status> {
+    toolkit_core::gpuapk::status(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn gpu_apk_install(state: St<'_>, serial: String) -> Result<String> {
+    toolkit_core::gpuapk::install(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn gpu_apk_uninstall(state: St<'_>, serial: String) -> Result<()> {
+    toolkit_core::gpuapk::uninstall(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn tuning_status(state: St<'_>, serial: String) -> Result<toolkit_core::tuning::HelperStatus> {
+    toolkit_core::tuning::status(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn shizuku_start(state: St<'_>, serial: String) -> Result<String> {
+    toolkit_core::tuning::start_shizuku(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn scene_activate(state: St<'_>, serial: String) -> Result<String> {
+    toolkit_core::tuning::activate_scene(&state.tk.adb, &serial).await
+}
+
+#[tauri::command]
+pub async fn trim_caches(state: St<'_>, serial: String) -> Result<String> {
+    toolkit_core::tuning::trim_caches(&state.tk.adb, &serial).await
+}
+
+/// Runs a dex2oat compile in the background; emits `dexopt:line` and finally `dexopt:done` ({ ok, cancelled, error }).
+#[tauri::command]
+pub async fn dexopt_start(app: AppHandle, state: St<'_>, serial: String, mode: toolkit_core::tuning::Mode, package: Option<String>) -> Result<()> {
+    let (tx, rx) = watch::channel(false);
+    {
+        let mut slot = state.dexopt_cancel.lock().unwrap();
+        if slot.is_some() {
+            return Err(toolkit_core::Error::other("Đang có một lượt tối ưu chạy, hãy đợi hoặc huỷ nó"));
+        }
+        *slot = Some(tx);
+    }
+    let tk = state.tk.clone();
+    let a = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let a2 = a.clone();
+        let res = toolkit_core::tuning::compile(&tk.adb, &serial, mode, package.as_deref(), move |l| {
+            let _ = a2.emit("dexopt:line", l);
+        }, rx)
+        .await;
+        if let Some(s) = a.try_state::<AppState>() {
+            let cancelled = s.dexopt_cancel.lock().unwrap().is_none();
+            *s.dexopt_cancel.lock().unwrap() = None;
+            let payload = match res {
+                Ok(ok) => serde_json::json!({ "ok": ok && !cancelled, "cancelled": cancelled, "error": null }),
+                Err(e) => serde_json::json!({ "ok": false, "cancelled": false, "error": e.to_string() }),
+            };
+            let _ = a.emit("dexopt:done", payload);
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn dexopt_cancel(state: St<'_>) {
+    if let Some(tx) = state.dexopt_cancel.lock().unwrap().take() {
+        let _ = tx.send(true);
+    }
+}

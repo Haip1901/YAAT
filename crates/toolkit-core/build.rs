@@ -17,4 +17,16 @@ fn main() {
         println!("cargo:warning=assets/helper.dex not found: app icons disabled (letter avatars only). See helper/README.md");
     }
     println!("cargo:rustc-env=TK_HELPER_DEX={}", out.display());
+
+    // optional GPU clock reader app (helper/gpu-apk); without it the install button is simply hidden
+    let apk = manifest.join("assets").join("yaat-gpu.apk");
+    println!("cargo:rerun-if-changed={}", apk.display());
+    let apk_out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("yaat-gpu.apk");
+    if apk.exists() {
+        fs::copy(&apk, &apk_out).unwrap();
+    } else {
+        fs::write(&apk_out, []).unwrap();
+        println!("cargo:warning=assets/yaat-gpu.apk not found: GPU clock app disabled. See helper/gpu-apk/build.sh");
+    }
+    println!("cargo:rustc-env=TK_GPU_APK={}", apk_out.display());
 }

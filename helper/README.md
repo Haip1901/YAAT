@@ -31,3 +31,13 @@ adb push helper.dex /data/local/tmp/t.dex
 adb shell "CLASSPATH=/data/local/tmp/t.dex app_process /system/bin tk.Helper --size 96 com.android.settings" > out.bin
 ```
 `out.bin` phải bắt đầu bằng chữ `I` và chứa dữ liệu PNG. Nếu lỗi: `adb shell cat /data/local/tmp/tk-helper.log`.
+
+## GPU clock app (`helper/gpu-apk`)
+
+Optional companion app `com.yaat.gpu`, installed from the GPU card of the hardware monitor on phones where
+`adb shell` may not read the GPU clock. It is built for targetSdk 25 on purpose (Android decides which
+sysfs files an app may read from its target SDK), has no permissions and no Internet access.
+Build: `ANDROID_HOME=/path/to/sdk ./helper/gpu-apk/build.sh` writes `crates/toolkit-core/assets/yaat-gpu.apk`
+(committed). `yaat-gpu.jks` is committed on purpose: it only has to stay the same so updates install over
+older versions, it protects nothing. Bump `versionCode` in its manifest and `VERSION_CODE` in
+`crates/toolkit-core/src/gpuapk.rs` together when the app changes.

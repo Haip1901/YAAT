@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  YAAT GPU reader. targetSdkVersion 25 on purpose: Android decides which sysfs files an app may read
+  from its target SDK, and only the old (<= 25) domain may read the GPU clock. No permissions at all,
+  in particular no INTERNET: the app cannot send anything off the phone.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.yaat.gpu"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="25"/>
+    <application android:label="YAAT GPU" android:allowBackup="false">
+        <activity android:name=".Main" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service android:name=".GpuService" android:exported="true"/>
+    </application>
+</manifest>
