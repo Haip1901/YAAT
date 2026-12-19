@@ -252,7 +252,9 @@ public final class Helper {
             if (bm != null) {
                 try {
                     long ua = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
-                    if (ua != Long.MIN_VALUE && ua != 0) sb.append("ua=").append(ua).append('\n');
+                    // 0 is a real reading (idle, or a full battery on the charger): keep it so the UI shows 0 W.
+                    // Only "the phone reports nothing" (Long.MIN_VALUE) leaves the line out.
+                    if (ua != Long.MIN_VALUE) sb.append("ua=").append(ua).append('\n');
                     int cap = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
                     if (cap > 0 && cap <= 100) sb.append("level=").append(cap).append('\n');
                     // charging state every period, from the same service as the current: it never lags behind it

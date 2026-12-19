@@ -78,11 +78,11 @@
   {#if last}
     <section class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
       <div class="card p-3"><div class="text-2xl font-semibold" style="color:{fpsColor(last.fps)}">{last.fps}</div><div class="text-[12px] text-muted">FPS</div></div>
-      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.tsFps, 0)}</div><div class="text-[12px] text-muted">{tr('FPS theo TimeStats')}</div></div>
-      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.avgMs)}<span class="text-sm text-muted"> ms</span></div><div class="text-[12px] text-muted">{tr('Thời gian khung TB')}</div></div>
-      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.maxMs, 0)}<span class="text-sm text-muted"> ms</span></div><div class="text-[12px] text-muted">{tr('Khung dài nhất')}</div></div>
+      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.tsFps, 0)}</div><div class="text-[12px] text-muted">{tr('TimeStats FPS')}</div></div>
+      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.avgMs)}<span class="text-sm text-muted"> ms</span></div><div class="text-[12px] text-muted">{tr('Avg frame time')}</div></div>
+      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.maxMs, 0)}<span class="text-sm text-muted"> ms</span></div><div class="text-[12px] text-muted">{tr('Longest frame')}</div></div>
       <div class="card p-3"><div class="text-2xl font-semibold">{sum?.jank ?? 0} / {sum?.bigJank ?? 0}</div><div class="text-[12px] text-muted">{tr('Jank / Big jank')}</div></div>
-      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.powerW == null ? null : Math.abs(last.powerW), 2)}<span class="text-sm text-muted"> W</span></div><div class="text-[12px] text-muted">{tr('Công suất')}</div></div>
+      <div class="card p-3"><div class="text-2xl font-semibold">{n1(last.powerW == null ? null : Math.abs(last.powerW), 2)}<span class="text-sm text-muted"> W</span></div><div class="text-[12px] text-muted">{tr('Power')}</div></div>
     </section>
 
     <div class="grid gap-4 lg:grid-cols-2">
@@ -91,20 +91,20 @@
         <LineChart series={[{ values: col((r) => r.fps), color: 'var(--accent)', label: 'FPS' }, { values: col((r) => r.tsFps), color: 'var(--muted)', label: 'TimeStats' }]} unit="" />
       </section>
       <section class="card p-4">
-        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Thời gian mỗi khung (ms)')}</h3>
-        <LineChart series={[{ values: col((r) => r.avgMs), color: 'var(--safe)', label: tr('Trung bình') }, { values: col((r) => r.maxMs), color: 'var(--danger)', label: tr('Dài nhất') }]} digits={1} />
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Frame time (ms)')}</h3>
+        <LineChart series={[{ values: col((r) => r.avgMs), color: 'var(--safe)', label: tr('Avg') }, { values: col((r) => r.maxMs), color: 'var(--danger)', label: tr('Max') }]} digits={1} />
       </section>
       <section class="card p-4">
         <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('CPU (%)')}</h3>
         <LineChart series={[{ values: col((r) => r.cpu), color: 'var(--accent)', label: 'CPU' }, { values: col((r) => r.gpuLoad), color: 'var(--expert)', label: 'GPU' }]} max={100} />
       </section>
       <section class="card p-4">
-        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Tần số cao nhất (MHz)')}</h3>
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Max clock (MHz)')}</h3>
         <LineChart series={[{ values: col((r) => r.cpuMhz), color: 'var(--accent)', label: 'CPU' }, { values: col((r) => r.gpuMhz), color: 'var(--expert)', label: 'GPU' }]} />
       </section>
       <section class="card p-4">
-        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Công suất pin (W)')}</h3>
-        <LineChart series={[{ values: col((r) => (r.powerW == null ? null : Math.abs(r.powerW))), color: 'var(--safe)', label: tr('Công suất') }]} digits={2} />
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Power (W)')}</h3>
+        <LineChart series={[{ values: col((r) => (r.powerW == null ? null : Math.abs(r.powerW))), color: 'var(--safe)', label: tr('Power') }]} digits={2} />
       </section>
       <section class="card p-4">
         <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Nhiệt độ (°C)')}</h3>
@@ -116,27 +116,27 @@
   {#if sum}
     <section class="card p-4">
       <div class="mb-3 flex flex-wrap items-center gap-2">
-        <h3 class="text-[13px] font-semibold text-muted">{tr('Tổng kết phiên')} · {mmss(sum.seconds)}</h3>
+        <h3 class="text-[13px] font-semibold text-muted">{tr('Session summary')} · {mmss(sum.seconds)}</h3>
         <div class="ml-auto flex flex-wrap gap-2">
-          <button class="btn" onclick={exportSeconds}>{tr('Xuất CSV (mỗi giây)')}</button>
-          <button class="btn" onclick={exportFrames} disabled={!rec.frameCount}>{tr('Xuất thời gian từng khung')}</button>
+          <button class="btn" onclick={exportSeconds}>{tr('Export CSV (per second)')}</button>
+          <button class="btn" onclick={exportFrames} disabled={!rec.frameCount}>{tr('Export frame times')}</button>
           <button class="btn" onclick={() => rec.clear()} disabled={rec.active}>{tr('Xoá phiên')}</button>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px] md:grid-cols-4">
         {#each [
-          [tr('FPS trung bình'), n1(sum.avgFps)],
-          [tr('FPS thấp nhất / cao nhất'), `${sum.minFps} / ${sum.maxFps}`],
-          [tr('1% thấp (FPS)'), n1(sum.low1)],
-          [tr('0,1% thấp (FPS)'), n1(sum.low01)],
-          [tr('Thời gian khung TB (ms)'), n1(sum.avgMs)],
-          [tr('Khung chậm nhất 1% (ms)'), n1(sum.p99Ms)],
+          [tr('Avg FPS'), n1(sum.avgFps)],
+          [tr('Min / Max FPS'), `${sum.minFps} / ${sum.maxFps}`],
+          [tr('1% Low (FPS)'), n1(sum.low1)],
+          [tr('0.1% Low (FPS)'), n1(sum.low01)],
+          [tr('Avg frame time (ms)'), n1(sum.avgMs)],
+          [tr('P99 frame time (ms)'), n1(sum.p99Ms)],
           ['Jank / Big jank', `${sum.jank} / ${sum.bigJank}`],
-          [tr('Khung bị bỏ'), String(sum.dropped)],
-          [tr('CPU trung bình (%)'), n1(sum.avgCpu, 0)],
-          [tr('Công suất TB (W)'), n1(sum.avgPowerW, 2)],
-          [tr('SoC nóng nhất (°C)'), n1(sum.maxSocC)],
-          [tr('Pin nóng nhất (°C)'), n1(sum.maxBatC)],
+          [tr('Dropped frames'), String(sum.dropped)],
+          [tr('Avg CPU (%)'), n1(sum.avgCpu, 0)],
+          [tr('Avg power (W)'), n1(sum.avgPowerW, 2)],
+          [tr('Max SoC temp (°C)'), n1(sum.maxSocC)],
+          [tr('Max battery temp (°C)'), n1(sum.maxBatC)],
         ] as [label, value] (label)}
           <div class="flex justify-between gap-2 border-b border-border py-1"><span class="text-muted">{label}</span><b>{value}</b></div>
         {/each}

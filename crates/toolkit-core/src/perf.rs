@@ -23,7 +23,7 @@ while :; do
   echo '#STAT'; grep '^cpu' /proc/stat
   echo '#MEM'; grep -E '^(MemTotal|MemAvailable|MemFree|Cached|SwapTotal|SwapFree|SwapCached):' /proc/meminfo
   echo '#FREQ'; grep -H '' /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq 2>/dev/null
-  echo '#GPU'; grep -H '' /sys/class/kgsl/kgsl-3d0/gpuclk /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpubusy /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq /sys/class/devfreq/*mali*/cur_freq /sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*mali*/load /sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_clock /sdcard/Android/data/com.yaat.gpu/files/* 2>/dev/null
+  echo '#GPU'; grep -H '' /sys/class/kgsl/kgsl-3d0/gpuclk /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpubusy /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq /sys/kernel/ged/hal/current_freqency /sys/kernel/ged/hal/gpu_utilization /sys/class/devfreq/*mali*/cur_freq /sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*mali*/load /sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_clock /sdcard/Android/data/com.yaat.gpu/files/* 2>/dev/null
   echo '#BAT'; grep -H '' /sys/class/power_supply/battery/capacity /sys/class/power_supply/battery/voltage_now /sys/class/power_supply/battery/current_now /sys/class/power_supply/battery/temp /sys/class/power_supply/battery/status 2>/dev/null
   echo '#THERM'; grep -H '' /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp 2>/dev/null
   if [ $((i % @BAT_EVERY@)) -eq 0 ]; then echo '#DUMPBAT'; dumpsys battery 2>/dev/null | grep -E '^ *(level|voltage|temperature|status):'; fi
@@ -228,7 +228,24 @@ fn parse_gpu(sec: &[String]) -> Option<Gpu> {
             }
             "gpuclk" | "cur_freq" => {
                 if let Ok(n) = first.parse::<f64>() {
-                    g.khz = g.khz.or(Some((n / 1000.0) as u64));
+                    // MediaTek's Mali devfreq node (governor "dummy") always prints the 26 MHz crystal, not the
+                    // GPU clock. No GPU runs at exactly 26 MHz, so treat it as "no reading".
+                    if n != 26_000_000.0 {
+                        g.khz = g.khz.or(Some((n / 1000.0) as u64));
+                    }
+                }
+            }
+            // MediaTek GED (root only): "<opp index> <kHz>", the index counts down from the fastest step
+            "current_freqency" => {
+                let mut nums = v.split_whitespace().filter_map(|x| x.parse::<u64>().ok());
+                if let (Some(_opp), Some(khz)) = (nums.next(), nums.next()) {
+                    g.khz = g.khz.or(Some(khz));
+                }
+            }
+            // MediaTek GED (root only): "<busy %> <?> <idle %>"
+            "gpu_utilization" => {
+                if let Ok(p) = first.parse::<f32>() {
+                    g.load = g.load.or(Some(p.clamp(0.0, 100.0)));
                 }
             }
             "gpu_clock" => {
@@ -750,7 +767,8 @@ pub fn parse_info(text: &str) -> PerfInfo {
             android = v.trim().to_string();
         } else if let Some(v) = l.strip_prefix("gpu=") {
             let v = v.trim();
-            if !v.is_empty() {
+            // never a section header such as "-----------RE GLES (Ganesh)-----------"
+            if !v.is_empty() && !v.starts_with('-') {
                 gpu = Some(v.to_string());
             }
         } else if l.contains("cpuinfo_max_freq:") {
@@ -768,7 +786,7 @@ pub fn parse_info(text: &str) -> PerfInfo {
 
 const INFO_CMD: &str = "echo soc=$(getprop ro.soc.model); echo soc=$(getprop ro.board.platform); echo soc=$(getprop ro.hardware); \
 echo android=$(getprop ro.build.version.release); \
-echo gpu=$(dumpsys SurfaceFlinger 2>/dev/null | grep -m1 'GLES' | sed 's/^[^:]*: *//' | cut -d, -f2); \
+echo gpu=$(dumpsys SurfaceFlinger 2>/dev/null | grep -m1 -E '^ *GLES: ' | sed 's/^[^:]*: *//' | cut -d, -f2); \
 grep -H '' /sys/devices/system/cpu/cpu[0-9]*/cpufreq/cpuinfo_max_freq 2>/dev/null";
 
 pub async fn info(adb: &Adb, serial: &str) -> Result<PerfInfo> {
@@ -1062,5 +1080,40 @@ Tasks: 805 total,   1 running
         assert_eq!(i.clusters.len(), 3);
         assert_eq!(i.clusters[0].cores, vec![0, 1]);
         assert_eq!(i.clusters[2].max_khz, 3_300_000);
+    }
+
+    // Real values read on a Dimensity 8300 (mt6897) while a game was running
+    #[test]
+    fn mediatek_ged_clock_and_load() {
+        let g = parse_gpu(&v(
+            "/sys/kernel/ged/hal/current_freqency:64 265000\n\
+             /sys/kernel/ged/hal/gpu_utilization:98 0 2\n\
+             /sys/class/devfreq/13000000.mali/cur_freq:26000000",
+        ))
+        .unwrap();
+        assert_eq!(g.khz, Some(265_000));
+        assert_eq!(g.load, Some(98.0));
+    }
+
+    #[test]
+    fn mali_devfreq_crystal_value_is_not_a_clock() {
+        // Without root the GED files are unreadable and only the fake 26 MHz remains: no reading at all
+        assert!(parse_gpu(&v("/sys/class/devfreq/13000000.mali/cur_freq:26000000")).is_none());
+    }
+
+    #[test]
+    fn gpu_name_skips_section_header() {
+        assert_eq!(parse_info("gpu=-----------RE GLES (Ganesh)-----------\n").gpu_name, None);
+        assert_eq!(parse_info("gpu= Mali-G615 MC6\n").gpu_name.as_deref(), Some("Mali-G615 MC6"));
+    }
+
+    #[test]
+    fn zero_current_is_zero_watts() {
+        // the helper now prints ua=0 (idle, or full on the charger) instead of dropping it
+        let b = parse_helper_battery(&v("mv=4000\nua=0\nstatus=3")).unwrap();
+        assert_eq!(b.ua, Some(0.0));
+        assert_eq!(b.power_w, Some(0.0));
+        // a phone that reports nothing keeps "no power"
+        assert_eq!(parse_helper_battery(&v("mv=4000\nstatus=3")).unwrap().power_w, None);
     }
 }

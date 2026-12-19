@@ -9,7 +9,7 @@
   import PerfRecord from './PerfRecord.svelte';
   import { rec } from '../lib/record.svelte';
   import { kindOf, tempColor, LIMITS, type ThermalKind } from '../lib/thermal';
-  import type { DexoptMode, Calibration, BatteryFix, GpuApkStatus, HelperStatus, PerfInfo, PerfSample } from '../lib/types';
+  import type { DexoptMode, Calibration, BatteryFix, FpsSample, GpuApkStatus, HelperStatus, PerfInfo, PerfSample } from '../lib/types';
 
   let tab = $state<'monitor' | 'record' | 'optimize' | 'helpers'>('monitor');
 
@@ -20,6 +20,24 @@
   let top = $state<{ name: string; cpu: number }[]>([]);
   let hist = $state<{ cpu: number[]; ram: number[]; power: number[]; temp: number[]; gpu: number[] }>({ cpu: [], ram: [], power: [], temp: [], gpu: [] });
   let monitorErr = $state('');
+
+  // Live FPS of the app in front (game frame rate from SurfaceFlinger). Optional: it is one more reader on the phone.
+  const FPS_KEY = 'yaat.perf.fps';
+  let fpsOn = $state((() => { try { return localStorage.getItem(FPS_KEY) !== '0'; } catch { return true; } })());
+  let fpsNow = $state<FpsSample | null>(null);
+  let fpsAt = $state(0);
+  let fpsHist = $state<number[]>([]);
+  let fpsNowMs = $state(Date.now());
+  const fpsFresh = $derived(fpsNow != null && fpsNowMs - fpsAt < 4000 && fpsNow.fps > 0);
+  function toggleFps() {
+    fpsOn = !fpsOn;
+    try { localStorage.setItem(FPS_KEY, fpsOn ? '1' : '0'); } catch { /* storage can be blocked */ }
+  }
+  function onFps(f: FpsSample) {
+    fpsNow = f;
+    fpsAt = Date.now();
+    fpsHist = [...fpsHist, f.fps].slice(-KEEP);
+  }
   let showZones = $state(false);
 
   const push = (a: number[], v: number | null | undefined) => (v == null ? a : [...a, v].slice(-KEEP));
@@ -160,6 +178,20 @@
     }
   }
 
+  // FPS reader: only on this tab, and not while a recording owns it
+  $effect(() => {
+    const serial = app.serial;
+    if (!serial || tab !== 'monitor' || !fpsOn || rec.active) return;
+    fpsNow = null;
+    fpsHist = [];
+    api.fpsStart(serial).catch(() => {});
+    const t = setInterval(() => (fpsNowMs = Date.now()), 1000);
+    return () => {
+      clearInterval(t);
+      api.fpsStop().catch(() => {});
+    };
+  });
+
   // Sample only while this tab is on screen: the phone does the reading work.
   $effect(() => {
     const serial = app.serial;
@@ -294,6 +326,7 @@
   onMount(() => {
     const offs = [
       on<PerfSample>('perf:sample', onSample),
+      on<FpsSample>('fps:sample', onFps),
       on<string | null>('perf:end', (e) => {
         if (e && tab === 'monitor') monitorErr = e;
       }),
@@ -310,7 +343,7 @@
 <div class="h-full overflow-y-auto px-6 py-5">
   <div class="mb-4 flex flex-wrap items-center gap-2">
     <div class="flex gap-1 rounded-xl border border-border bg-surface p-1">
-      {#each [['monitor', 'Giám sát'], ['record', 'Ghi phiên FPS'], ['optimize', 'Tối ưu (dex2oat)'], ['helpers', 'Shizuku / Scene']] as [id, label] (id)}
+      {#each [['monitor', 'Giám sát'], ['record', 'FPS recording'], ['optimize', 'Tối ưu (dex2oat)'], ['helpers', 'Shizuku / Scene']] as [id, label] (id)}
         <button
           class="rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors {tab === id ? 'nav-item-active text-accent' : 'text-muted hover:text-text'}"
           onclick={() => (tab = id as typeof tab)}>{tr(label)}</button>
@@ -346,6 +379,32 @@
       <div class="card p-6 text-center text-muted">{tr('Đang đọc dữ liệu từ máy…')}</div>
     {:else}
       <div class="grid gap-4 lg:grid-cols-2">
+        <!-- FPS of the app in front -->
+        <section class="card p-4 lg:col-span-2">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <h3 class="text-[13px] font-semibold text-muted">FPS</h3>
+            <div class="flex items-center gap-2 text-[12px]">
+              {#if fpsOn && fpsFresh && fpsNow?.package}<span class="rounded-full border border-border px-2 py-0.5 text-muted">{fpsNow.package}</span>{/if}
+              {#if fpsOn && fpsFresh && fpsNow?.api}<span class="rounded-full border border-border px-2 py-0.5 text-accent">{fpsNow.api}</span>{/if}
+              <button class="btn" onclick={toggleFps}>{fpsOn ? tr('Tắt đo FPS') : tr('Bật đo FPS')}</button>
+            </div>
+          </div>
+          {#if !fpsOn}
+            <p class="text-[13px] text-muted">{tr('Đang tắt. Bật để xem FPS của game hoặc app đang mở trên máy.')}</p>
+          {:else if fpsFresh && fpsNow}
+            <div class="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-5">
+              <div><div class="text-2xl font-semibold" style="color:{fpsNow.fps >= 55 ? 'var(--safe)' : fpsNow.fps >= 30 ? 'var(--expert)' : 'var(--danger)'}">{fpsNow.fps}</div><div class="text-muted">FPS</div></div>
+              <div><div class="text-xl font-semibold">{fpsNow.tsFps != null ? Math.round(fpsNow.tsFps) : '—'}</div><div class="text-muted">{tr('TimeStats FPS')}</div></div>
+              <div><div class="text-xl font-semibold">{fpsNow.avgFrameMs.toFixed(1)}<span class="text-sm text-muted"> ms</span></div><div class="text-muted">{tr('Avg frame time')}</div></div>
+              <div><div class="text-xl font-semibold">{fpsNow.maxFrameMs.toFixed(0)}<span class="text-sm text-muted"> ms</span></div><div class="text-muted">{tr('Longest frame')}</div></div>
+              <div><div class="text-xl font-semibold">{fpsNow.jank} / {fpsNow.bigJank}</div><div class="text-muted">{tr('Jank / Big jank')}</div></div>
+            </div>
+            {#if fpsHist.length > 1}<div class="mt-3"><Spark values={fpsHist} color="var(--accent)" height={42} /></div>{/if}
+          {:else}
+            <p class="text-[13px] text-muted">{tr('Mở game hoặc app có hình chuyển động trên máy để thấy FPS.')}</p>
+          {/if}
+        </section>
+
         <!-- Memory -->
         <section class="card p-4">
           <h3 class="mb-3 text-[13px] font-semibold text-muted">{tr('Bộ nhớ')}</h3>
