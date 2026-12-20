@@ -8,3 +8,5 @@ src-tauri/gen/
 .DS_Store
 notes.md
 helper/gpu-apk/build/
+# patches exchanged during development
+*.patch

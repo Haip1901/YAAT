@@ -969,7 +969,7 @@ pub async fn perf_info(state: St<'_>, serial: String) -> Result<toolkit_core::pe
 
 /// Starts the live sampler; emits `perf:sample` once per `interval_ms` (default 1 s) and `perf:end` when it stops.
 #[tauri::command]
-pub async fn perf_start(app: AppHandle, state: St<'_>, serial: String, interval_ms: Option<u64>) -> Result<()> {
+pub async fn perf_start(app: AppHandle, state: St<'_>, serial: String, interval_ms: Option<u64>, top: Option<bool>) -> Result<()> {
     let (tx, rx) = watch::channel(false);
     if let Some(prev) = state.perf_cancel.lock().unwrap().replace(tx) {
         let _ = prev.send(true);
@@ -979,7 +979,7 @@ pub async fn perf_start(app: AppHandle, state: St<'_>, serial: String, interval_
     let fix = tk.config.get().battery_fix.get(&serial).copied();
     tauri::async_runtime::spawn(async move {
         let a2 = a.clone();
-        let res = toolkit_core::perf::stream(&tk.adb, &serial, toolkit_core::perf::clamp_interval(interval_ms), fix, move |s| {
+        let res = toolkit_core::perf::stream(&tk.adb, &serial, toolkit_core::perf::clamp_interval(interval_ms), top.unwrap_or(true), fix, move |s| {
             let _ = a2.emit("perf:sample", s);
         }, rx)
         .await;
@@ -1116,8 +1116,8 @@ pub async fn dexopt_start(app: AppHandle, state: St<'_>, serial: String, mode: t
             let cancelled = s.dexopt_cancel.lock().unwrap().is_none();
             *s.dexopt_cancel.lock().unwrap() = None;
             let payload = match res {
-                Ok(ok) => serde_json::json!({ "ok": ok && !cancelled, "cancelled": cancelled, "error": null }),
-                Err(e) => serde_json::json!({ "ok": false, "cancelled": false, "error": e.to_string() }),
+                Ok(o) => serde_json::json!({ "ok": o.ok && !cancelled, "cancelled": cancelled, "error": null, "skipped": o.skipped.len() }),
+                Err(e) => serde_json::json!({ "ok": false, "cancelled": false, "error": e.to_string(), "skipped": 0 }),
             };
             let _ = a.emit("dexopt:done", payload);
         }

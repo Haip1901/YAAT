@@ -266,7 +266,7 @@
   let pkg = $state('');
   let running = $state(false);
   let log = $state<string[]>([]);
-  let result = $state<{ ok: boolean; cancelled: boolean; error: string | null } | null>(null);
+  let result = $state<{ ok: boolean; cancelled: boolean; error: string | null; skipped?: number } | null>(null);
   let trimBusy = $state(false);
 
   async function runDexopt() {
@@ -341,7 +341,7 @@
         if (e && tab === 'monitor') monitorErr = e;
       }),
       on<string>('dexopt:line', (l) => (log = [...log, l].slice(-300))),
-      on<{ ok: boolean; cancelled: boolean; error: string | null }>('dexopt:done', (r) => {
+      on<{ ok: boolean; cancelled: boolean; error: string | null; skipped?: number }>('dexopt:done', (r) => {
         running = false;
         result = r;
       }),
@@ -669,7 +669,7 @@
           <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Kết quả')}</h3>
           {#if result}
             <div class="mb-2 text-[13px] font-medium {result.ok ? 'text-safe' : 'text-danger'}">
-              {result.cancelled ? tr('Đã huỷ') : result.ok ? tr('Hoàn tất') : tr('Có lỗi')}{result.error ? `: ${tr(result.error)}` : ''}
+              {result.cancelled ? tr('Đã huỷ') : result.ok ? tr('Hoàn tất') : result.skipped ? tr('Hoàn tất, có {n} app bị bỏ qua vì lỗi (xem nhật ký)', { n: result.skipped }) : tr('Có lỗi')}{result.error ? `: ${tr(result.error)}` : ''}
             </div>
           {/if}
           <pre class="selectable max-h-72 min-h-24 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">{log.length ? log.join('\n') : tr('Chưa có gì.')}</pre>

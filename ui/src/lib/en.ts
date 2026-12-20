@@ -749,4 +749,6 @@ export const EN: Record<string, string> = {
  "Tải (%)": "Load (%)",
  "Công suất (W)": "Power (W)",
  "Pin (%)": "Battery (%)",
+ "Hoàn tất, có {n} app bị bỏ qua vì lỗi (xem nhật ký)": "Done, {n} app(s) skipped because of errors (see the log)",
+ "Không lấy được danh sách app từ máy": "Could not get the app list from the phone",
 };

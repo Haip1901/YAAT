@@ -208,7 +208,7 @@ class Recorder {
       }),
     ];
     try {
-      await api.perfStart(serial, 1000);
+      await api.perfStart(serial, 1000, false);
       await api.fpsStart(serial, pinned.trim() || undefined);
     } catch (e) {
       this.err = errText(e);

@@ -14,21 +14,24 @@ use std::collections::HashMap;
 use std::time::Duration;
 use tokio::{io::AsyncBufReadExt, sync::watch};
 
-/// Shell loop. `grep -H ''` prints `path:value` for many files with a single process.
-/// Sections start with `#NAME`; `#END` closes one round.
+/// Shell loop. Files are read with shell built-ins (`g` prints `path:value` like `grep -H ''`, `st` and
+/// `mem` filter lines like `grep`), so a round forks no process for them. Sections start with `#NAME`;
+/// `#END` closes one round.
 const SCRIPT: &str = r#"
+g() { for f in "$@"; do [ -r "$f" ] || continue; while IFS= read -r l || [ -n "$l" ]; do echo "$f:$l"; done 2>/dev/null < "$f"; done; }
+st() { while IFS= read -r l; do case "$l" in cpu*) echo "$l";; esac; done < /proc/stat; }
+mem() { while IFS= read -r l; do case "$l" in MemTotal:*|MemAvailable:*|MemFree:*|Cached:*|SwapTotal:*|SwapFree:*|SwapCached:*) echo "$l";; esac; done < /proc/meminfo; }
 i=0
 while :; do
   echo '#T'; read up _ < /proc/uptime; echo $up
-  echo '#STAT'; grep '^cpu' /proc/stat
-  echo '#MEM'; grep -E '^(MemTotal|MemAvailable|MemFree|Cached|SwapTotal|SwapFree|SwapCached):' /proc/meminfo
-  echo '#FREQ'; grep -H '' /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq 2>/dev/null
-  echo '#GPU'; grep -H '' /sys/class/kgsl/kgsl-3d0/gpuclk /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpubusy /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq /sys/kernel/ged/hal/current_freqency /sys/kernel/ged/hal/gpu_utilization /sys/class/devfreq/*mali*/cur_freq /sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*mali*/load /sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_clock /sdcard/Android/data/com.yaat.gpu/files/* 2>/dev/null
-  echo '#BAT'; grep -H '' /sys/class/power_supply/battery/capacity /sys/class/power_supply/battery/voltage_now /sys/class/power_supply/battery/current_now /sys/class/power_supply/battery/temp /sys/class/power_supply/battery/status 2>/dev/null
-  echo '#THERM'; grep -H '' /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp 2>/dev/null
+  echo '#STAT'; st
+  echo '#MEM'; mem
+  echo '#FREQ'; g /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq
+  echo '#GPU'; g /sys/class/kgsl/kgsl-3d0/gpuclk /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpubusy /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq /sys/kernel/ged/hal/current_freqency /sys/kernel/ged/hal/gpu_utilization /sys/class/devfreq/*mali*/cur_freq /sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*mali*/load /sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_clock /sdcard/Android/data/com.yaat.gpu/files/*
+  echo '#BAT'; g /sys/class/power_supply/battery/capacity /sys/class/power_supply/battery/voltage_now /sys/class/power_supply/battery/current_now /sys/class/power_supply/battery/temp /sys/class/power_supply/battery/status
+  echo '#THERM'; g /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp
   if [ $((i % @BAT_EVERY@)) -eq 0 ]; then echo '#DUMPBAT'; dumpsys battery 2>/dev/null | grep -E '^ *(level|voltage|temperature|status):'; fi
-  if [ $((i % @TOP_EVERY@)) -eq 0 ]; then echo '#TOP'; top -b -n 1 -m 40 2>/dev/null; fi
-  echo '#END'
+@TOP@  echo '#END'
   i=$((i+1)); sleep @SLEEP@ 2>/dev/null || sleep 1
 done
 "#;
@@ -45,13 +48,20 @@ pub fn clamp_interval(ms: Option<u64>) -> u64 {
 /// The shell loop for a sampling period. `dumpsys battery` and `top` are expensive, so they run on a
 /// fixed wall-clock cadence (about every 5 s and 3 s) however fast the loop spins. Fractional `sleep`
 /// is missing on very old toolbox builds: the `|| sleep 1` fallback keeps the loop from spinning.
-fn script(interval_ms: u64) -> String {
+fn script(interval_ms: u64, with_top: bool) -> String {
     let ms = clamp_interval(Some(interval_ms));
     let every = |wall_ms: u64| (wall_ms / ms).max(1);
     SCRIPT
         .replace("@SLEEP@", &format!("{}.{:03}", ms / 1000, ms % 1000))
         .replace("@BAT_EVERY@", &every(5000).to_string())
-        .replace("@TOP_EVERY@", &every(3000).to_string())
+        .replace(
+            "@TOP@",
+            &if with_top {
+                format!("  if [ $((i % {})) -eq 0 ]; then echo '#TOP'; top -b -n 1 -m 40 2>/dev/null; fi\n", every(3000))
+            } else {
+                String::new()
+            },
+        )
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -657,12 +667,12 @@ async fn spawn_helper_battery(adb: &Adb, serial: &str, interval_ms: u64) -> Opti
 }
 
 /// Streams samples until `cancel` flips. Ends with an error when the shell dies on its own.
-pub async fn stream(adb: &Adb, serial: &str, interval_ms: u64, fix: Option<BatteryFix>, mut on_sample: impl FnMut(Sample), mut cancel: watch::Receiver<bool>) -> Result<()> {
+pub async fn stream(adb: &Adb, serial: &str, interval_ms: u64, with_top: bool, fix: Option<BatteryFix>, mut on_sample: impl FnMut(Sample), mut cancel: watch::Receiver<bool>) -> Result<()> {
     if !is_safe_token(serial) {
         return Err(Error::other("Serial thiết bị không hợp lệ"));
     }
     let interval_ms = clamp_interval(Some(interval_ms));
-    let mut child = adb.spawn_piped(&["-s", serial, "shell", &script(interval_ms)])?;
+    let mut child = adb.spawn_piped(&["-s", serial, "shell", &script(interval_ms, with_top)])?;
     let stdout = child.stdout.take().ok_or_else(|| Error::other("no stdout"))?;
     let mut lines = tokio::io::BufReader::new(stdout).lines();
     let mut st = State { fix: fix.unwrap_or_default(), calibrated: fix.is_some(), ..State::default() };
@@ -955,11 +965,17 @@ Tasks: 805 total,   1 running
 
     #[test]
     fn script_interval_and_clamp() {
-        let sc = script(500);
+        let sc = script(500, true);
         assert!(sc.contains("sleep 0.500 2>/dev/null || sleep 1"));
         assert!(sc.contains("% 10)") && sc.contains("% 6)")); // dumpsys every 5 s, top every 3 s
-        assert!(script(2000).contains("sleep 2.000"));
-        assert!(!script(1000).contains('@'));
+        assert!(script(2000, true).contains("sleep 2.000"));
+        let open = |t: &str| t.contains("@SLEEP@") || t.contains("@BAT_EVERY@") || t.contains("@TOP@");
+        assert!(!open(&script(1000, true)));
+        // the recording does not show the process list, so it asks for the loop without `top`
+        assert!(script(1000, true).contains("#TOP"));
+        let no_top = script(1000, false);
+        assert!(!no_top.contains("#TOP") && !no_top.contains("top -b") && !open(&no_top));
+        assert!(no_top.contains("echo '#END'"));
         assert_eq!(clamp_interval(Some(5)), MIN_INTERVAL_MS);
         assert_eq!(clamp_interval(Some(10_000_000)), MAX_INTERVAL_MS);
         assert_eq!(clamp_interval(None), DEFAULT_INTERVAL_MS);

@@ -100,7 +100,8 @@ export const api = {
   gpuApkStatus: (serial: string) => call<GpuApkStatus>('gpu_apk_status', { serial }),
   gpuApkInstall: (serial: string) => call<string>('gpu_apk_install', { serial }),
   gpuApkUninstall: (serial: string) => call<void>('gpu_apk_uninstall', { serial }),
-  perfStart: (serial: string, intervalMs?: number) => call<void>('perf_start', { serial, intervalMs }),
+  /** `top: false` skips the process list (the recording does not show it), which saves the phone some work. */
+  perfStart: (serial: string, intervalMs?: number, top?: boolean) => call<void>('perf_start', { serial, intervalMs, top }),
   perfStop: () => call<void>('perf_stop'),
   tuningStatus: (serial: string) => call<HelperStatus>('tuning_status', { serial }),
   shizukuStart: (serial: string) => call<string>('shizuku_start', { serial }),

@@ -217,7 +217,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'dexopt_start': {
       const pkgs = ['com.android.chrome', 'com.google.android.youtube', 'com.facebook.katana', 'com.zhiliaoapp.musically'];
       pkgs.forEach((p, i) => setTimeout(() => emit('dexopt:line', `Success: ${p}`), 500 * (i + 1)));
-      setTimeout(() => emit('dexopt:done', { ok: true, cancelled: false, error: null }), 500 * (pkgs.length + 1));
+      setTimeout(() => emit('dexopt:done', { ok: true, cancelled: false, error: null, skipped: 0 }), 500 * (pkgs.length + 1));
       return null;
     }
     case 'dexopt_cancel': return null;

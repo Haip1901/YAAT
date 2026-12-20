@@ -47,6 +47,88 @@ pub fn valid_package(p: &str) -> bool {
     parts.clone().count() >= 2 && p.len() < 200 && parts.all(ok_seg)
 }
 
+/// How a compile run ended. `skipped` are the apps that could not be compiled (removed, disabled, broken
+/// split…): the run carries on with the next app and reports them at the end instead of stopping.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Outcome {
+    pub ok: bool,
+    pub done: usize,
+    /// (package, reason)
+    pub skipped: Vec<(String, String)>,
+}
+
+/// Reads the output of the per-app loop (`#TOTAL n`, `#PKG name`, the compile output, `#RC code`).
+#[derive(Debug, Default)]
+struct Progress {
+    total: usize,
+    index: usize,
+    current: String,
+    buf: Vec<String>,
+    done: usize,
+    skipped: Vec<(String, String)>,
+}
+
+fn is_failure_line(l: &str) -> bool {
+    l.starts_with("Failure") || l.contains("Error") || l.contains("Exception")
+}
+
+impl Progress {
+    /// Feeds one line, returns the lines to show in the log.
+    fn feed(&mut self, line: &str) -> Vec<String> {
+        if let Some(n) = line.strip_prefix("#TOTAL ") {
+            self.total = n.trim().parse().unwrap_or(0);
+            return vec![];
+        }
+        if let Some(name) = line.strip_prefix("#PKG ") {
+            self.index += 1;
+            self.current = name.trim().to_string();
+            self.buf.clear();
+            return vec![format!("[{}/{}] {}", self.index, self.total, self.current)];
+        }
+        if let Some(rc) = line.strip_prefix("#RC ") {
+            let rc_bad = rc.trim() != "0";
+            let bad_line = self.buf.iter().find(|l| is_failure_line(l)).cloned();
+            if rc_bad || bad_line.is_some() {
+                let reason = bad_line.or_else(|| self.buf.first().cloned()).unwrap_or_else(|| format!("exit {}", rc.trim()));
+                let reason: String = reason.chars().take(160).collect();
+                self.skipped.push((self.current.clone(), reason.clone()));
+                return vec![format!("✗ {}: {}", self.current, reason)];
+            }
+            self.done += 1;
+            return vec![];
+        }
+        if self.current.is_empty() {
+            return vec![line.to_string()]; // before the first app: whatever the shell said
+        }
+        self.buf.push(line.to_string());
+        vec![]
+    }
+
+    /// The closing lines: what was skipped, so the problem is reported once the run is over.
+    fn finish(self) -> (Vec<String>, Outcome) {
+        let mut lines = Vec::new();
+        if !self.skipped.is_empty() {
+            lines.push(format!("Đã bỏ qua {} app lỗi:", self.skipped.len()));
+            for (p, r) in &self.skipped {
+                lines.push(format!("  ✗ {p}: {r}"));
+            }
+        }
+        let ok = self.skipped.is_empty() && self.index > 0;
+        (lines, Outcome { ok, done: self.done, skipped: self.skipped })
+    }
+}
+
+/// The device-side loop: compiles app by app so one app that fails (for example one that was removed
+/// but whose data was kept) is skipped instead of ending the whole run. Only installed apps are listed.
+fn per_app_script(mode: Mode, package: Option<&str>) -> String {
+    let list = match package {
+        Some(p) => format!("set -- {p}"),
+        None => "set -- $(cmd package list packages 2>/dev/null | sed 's/^package://')".to_string(),
+    };
+    let cmd = mode.args("\"$p\"").join(" ");
+    format!("{list}; echo \"#TOTAL $#\"; for p in \"$@\"; do echo \"#PKG $p\"; cmd package {cmd} 2>&1; echo \"#RC $?\"; done")
+}
+
 /// Runs the compile and reports every output line. `package: None` means all apps.
 pub async fn compile(
     adb: &Adb,
@@ -55,41 +137,63 @@ pub async fn compile(
     package: Option<&str>,
     mut on_line: impl FnMut(String),
     mut cancel: watch::Receiver<bool>,
-) -> Result<bool> {
+) -> Result<Outcome> {
     if !is_safe_token(serial) {
         return Err(Error::other("Serial thiết bị không hợp lệ"));
     }
     let target = match package {
-        Some(p) if valid_package(p) => p.to_string(),
+        Some(p) if valid_package(p) => Some(p.to_string()),
         Some(_) => return Err(Error::other("Tên package không hợp lệ")),
-        None => "-a".to_string(),
+        None => None,
     };
-    let mut args: Vec<String> = vec!["-s".into(), serial.into(), "shell".into(), "cmd".into(), "package".into()];
-    args.extend(mode.args(&target));
+    // The system's own background job is one command for the whole phone; everything else goes app by app.
+    let per_app = mode != Mode::Background;
+    let script = per_app_script(mode, target.as_deref());
+    let background_args = mode.args("-a");
+    let mut args: Vec<String> = vec!["-s".into(), serial.into(), "shell".into()];
+    if per_app {
+        args.push(script);
+    } else {
+        args.extend(["cmd".into(), "package".into()]);
+        args.extend(background_args);
+    }
     let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     let mut child = adb.spawn_piped(&refs)?;
     let stdout = child.stdout.take().ok_or_else(|| Error::other("no stdout"))?;
     let mut lines = tokio::io::BufReader::new(stdout).lines();
     let deadline = tokio::time::sleep(Duration::from_secs(60 * 45));
     tokio::pin!(deadline);
-    let mut ok = true;
+    let mut prog = Progress::default();
+    let mut plain_ok = true;
     loop {
         tokio::select! {
-            _ = cancel.changed() => { let _ = child.kill().await; return Ok(false) },
+            _ = cancel.changed() => { let _ = child.kill().await; return Ok(Outcome::default()) },
             _ = &mut deadline => { let _ = child.kill().await; return Err(Error::other("Quá thời gian chờ (45 phút)")) },
             line = lines.next_line() => match line {
                 Ok(Some(l)) => {
                     let l = l.trim().to_string();
                     if l.is_empty() { continue }
-                    if l.starts_with("Failure") || l.contains("Error") || l.contains("Exception") { ok = false }
-                    on_line(l);
+                    if per_app {
+                        for out in prog.feed(&l) { on_line(out) }
+                    } else {
+                        if is_failure_line(&l) { plain_ok = false }
+                        on_line(l);
+                    }
                 }
                 _ => break,
             },
         }
     }
     let _ = child.wait().await;
-    Ok(ok)
+    if !per_app {
+        return Ok(Outcome { ok: plain_ok, done: 0, skipped: vec![] });
+    }
+    if prog.total == 0 && package.is_none() {
+        return Err(Error::other("Không lấy được danh sách app từ máy"));
+    }
+    let (closing, outcome) = prog.finish();
+    for l in closing { on_line(l) }
+    Ok(outcome)
 }
 
 /// `pm trim-caches`: frees app caches until `bytes` of space are free. Cheap and safe, apps just
@@ -219,6 +323,51 @@ mod tests {
     fn mode_arguments() {
         assert_eq!(Mode::SpeedProfile.args("-a").join(" "), "compile -m speed-profile -f -a");
         assert_eq!(Mode::Reset.args("com.x.y").join(" "), "compile --reset com.x.y");
+    }
+
+    #[test]
+    fn one_failing_app_is_skipped_and_reported_at_the_end() {
+        let mut p = Progress::default();
+        let mut shown = Vec::new();
+        for l in [
+            "#TOTAL 3", "#PKG com.a.one", "Success", "#RC 0", "#PKG com.b.gone", "Failure: package com.b.gone is not installed", "#RC 1", "#PKG com.c.three", "Success", "#RC 0",
+        ] {
+            shown.extend(p.feed(l));
+        }
+        assert_eq!(shown, vec!["[1/3] com.a.one", "[2/3] com.b.gone", "✗ com.b.gone: Failure: package com.b.gone is not installed", "[3/3] com.c.three"]);
+        let (closing, out) = p.finish();
+        assert!(!out.ok && out.done == 2);
+        assert_eq!(out.skipped.len(), 1);
+        assert_eq!(closing[0], "Đã bỏ qua 1 app lỗi:");
+        assert!(closing[1].contains("com.b.gone"));
+    }
+
+    #[test]
+    fn nonzero_exit_without_a_known_word_still_counts_as_failed() {
+        let mut p = Progress::default();
+        for l in ["#TOTAL 1", "#PKG com.x.y", "something odd", "#RC 255"] {
+            p.feed(l);
+        }
+        let (_, out) = p.finish();
+        assert_eq!(out.skipped, vec![("com.x.y".to_string(), "something odd".to_string())]);
+    }
+
+    #[test]
+    fn all_good_is_ok_and_silent_at_the_end() {
+        let mut p = Progress::default();
+        for l in ["#TOTAL 1", "#PKG com.x.y", "Success", "#RC 0"] {
+            p.feed(l);
+        }
+        let (closing, out) = p.finish();
+        assert!(out.ok && out.done == 1 && closing.is_empty());
+    }
+
+    #[test]
+    fn per_app_script_shape() {
+        let all = per_app_script(Mode::SpeedProfile, None);
+        assert!(all.starts_with("set -- $(cmd package list packages"));
+        assert!(all.contains("cmd package compile -m speed-profile -f \"$p\" 2>&1"));
+        assert!(per_app_script(Mode::Reset, Some("com.x.y")).starts_with("set -- com.x.y;"));
         assert_eq!(Mode::Background.args("-a"), vec!["bg-dexopt-job"]);
         assert_eq!(serde_json::from_str::<Mode>("\"speed-profile\"").unwrap(), Mode::SpeedProfile);
         assert!(serde_json::from_str::<Mode>("\"rm -rf\"").is_err());
