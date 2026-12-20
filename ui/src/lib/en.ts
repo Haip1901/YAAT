@@ -740,4 +740,13 @@ export const EN: Record<string, string> = {
  "Bật đo FPS": "Turn FPS on",
  "Đang tắt. Bật để xem FPS của game hoặc app đang mở trên máy.": "Off. Turn it on to see the frame rate of the game or app in front on the phone.",
  "Mở game hoặc app có hình chuyển động trên máy để thấy FPS.": "Open a game or an app with moving content on the phone to see its FPS.",
+ "Tổng": "Total",
+ "CPU, GPU, pin của phiên này": "CPU, GPU and battery of this session",
+ "CPU usage (%)": "CPU usage (%)",
+ "CPU frequency (MHz)": "CPU frequency (MHz)",
+ "CPU cycles (giga-cycles/s)": "CPU cycles (giga-cycles/s)",
+ "Xung (MHz)": "Clock (MHz)",
+ "Tải (%)": "Load (%)",
+ "Công suất (W)": "Power (W)",
+ "Pin (%)": "Battery (%)",
 };

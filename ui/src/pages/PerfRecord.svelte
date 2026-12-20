@@ -2,8 +2,8 @@
   import { api, errText } from '../lib/api';
   import { app } from '../lib/store.svelte';
   import { tr } from '../lib/i18n.svelte';
-  import LineChart from '../lib/LineChart.svelte';
-  import { rec, summarize, rowsToCsv } from '../lib/record.svelte';
+  import LineChart, { type Series } from '../lib/LineChart.svelte';
+  import { rec, summarize, rowsToCsv, clView, clusterName, PALETTE, TOTAL, type Live } from '../lib/record.svelte';
 
   let pinned = $state('');
   let busy = $state(false);
@@ -11,6 +11,20 @@
   const rows = $derived(rec.rows);
   const last = $derived(rows.length ? rows[rows.length - 1] : null);
   const sum = $derived(rows.length ? summarize(rows, rec.frames) : null);
+  const src = $derived<Live[]>(rows);
+  const live = (f: (r: Live) => number | null) => src.map(f);
+  const clusters = $derived(rec.clusters);
+  const clName = (i: number) => clusterName(clusters, i);
+  const shown = clView.shown;
+  const toggleCl = (k: string) => clView.toggle(k);
+  const clSeries = (f: (c: Live['cl'][number]) => number, total?: (r: Live) => number | null): Series[] => {
+    const out: Series[] = [];
+    if (total && shown(TOTAL)) out.push({ values: live(total), color: 'var(--muted)', label: tr('Tổng') });
+    clusters.forEach((_, i) => {
+      if (shown(String(i))) out.push({ values: live((r) => (r.cl[i] ? f(r.cl[i]) : null)), color: PALETTE[i % PALETTE.length], label: clName(i) });
+    });
+    return out;
+  };
   const col = (f: (r: (typeof rows)[number]) => number | null) => rows.map(f);
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const n1 = (v: number | null | undefined, d = 1) => (v == null ? '—' : v.toFixed(d));
@@ -95,20 +109,63 @@
         <LineChart series={[{ values: col((r) => r.avgMs), color: 'var(--safe)', label: tr('Avg') }, { values: col((r) => r.maxMs), color: 'var(--danger)', label: tr('Max') }]} digits={1} />
       </section>
       <section class="card p-4">
-        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('CPU (%)')}</h3>
-        <LineChart series={[{ values: col((r) => r.cpu), color: 'var(--accent)', label: 'CPU' }, { values: col((r) => r.gpuLoad), color: 'var(--expert)', label: 'GPU' }]} max={100} />
-      </section>
-      <section class="card p-4">
-        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Max clock (MHz)')}</h3>
-        <LineChart series={[{ values: col((r) => r.cpuMhz), color: 'var(--accent)', label: 'CPU' }, { values: col((r) => r.gpuMhz), color: 'var(--expert)', label: 'GPU' }]} />
-      </section>
-      <section class="card p-4">
-        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Power (W)')}</h3>
-        <LineChart series={[{ values: col((r) => (r.powerW == null ? null : Math.abs(r.powerW))), color: 'var(--safe)', label: tr('Power') }]} digits={2} />
-      </section>
-      <section class="card p-4">
         <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Nhiệt độ (°C)')}</h3>
         <LineChart series={[{ values: col((r) => r.socC), color: 'var(--danger)', label: 'SoC' }, { values: col((r) => r.batC), color: 'var(--expert)', label: tr('Pin') }]} min={20} digits={1} />
+      </section>
+    </div>
+  {/if}
+
+  {#if src.length}
+    <section class="card p-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-[13px] font-semibold text-muted">{tr('CPU, GPU, pin của phiên này')}</h3>
+      </div>
+      {#if clusters.length}
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          <button class="rounded-full border border-border px-2.5 py-0.5 text-[12px] {shown(TOTAL) ? '' : 'opacity-40'}" onclick={() => toggleCl(TOTAL)}><span style="color:var(--muted)">●</span> {tr('Tổng')}</button>
+          {#each clusters as _, i (i)}
+            <button class="rounded-full border border-border px-2.5 py-0.5 text-[12px] {shown(String(i)) ? '' : 'opacity-40'}" onclick={() => toggleCl(String(i))}><span style="color:{PALETTE[i % PALETTE.length]}">●</span> {clName(i)}</button>
+          {/each}
+        </div>
+      {/if}
+    </section>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+      <section class="card p-4">
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('CPU usage (%)')}</h3>
+        <LineChart series={clSeries((c) => c.load, (r) => r.cpu)} max={100} unit="%" />
+      </section>
+      <section class="card p-4">
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('CPU frequency (MHz)')}</h3>
+        <LineChart series={clSeries((c) => c.mhz)} />
+      </section>
+      <section class="card p-4">
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('CPU cycles (giga-cycles/s)')}</h3>
+        <LineChart series={clSeries((c) => c.gcps)} digits={1} />
+      </section>
+      <section class="card p-4">
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">GPU</h3>
+        <LineChart
+          series={[
+            { values: live((r) => r.gpuMhz), color: 'var(--expert)', label: tr('Xung (MHz)') },
+            { values: live((r) => r.gpuLoad), color: 'var(--accent)', label: tr('Tải (%)'), axis: 'right' },
+          ]}
+          max2={100}
+          unit2="%"
+        />
+      </section>
+      <section class="card p-4">
+        <h3 class="mb-2 text-[13px] font-semibold text-muted">{tr('Power')}</h3>
+        <LineChart
+          series={[
+            { values: live((r) => r.powerW), color: 'var(--safe)', label: tr('Công suất (W)') },
+            { values: live((r) => r.batPct), color: 'var(--accent)', label: tr('Pin (%)'), axis: 'right' },
+          ]}
+          digits={2}
+          unit=" W"
+          max2={100}
+          unit2="%"
+        />
       </section>
     </div>
   {/if}

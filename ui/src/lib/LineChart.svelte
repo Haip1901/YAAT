@@ -3,6 +3,8 @@
     values: (number | null)[];
     color: string;
     label: string;
+    /** 'right' draws it against the second y axis (min2/max2/unit2/digits2). */
+    axis?: 'left' | 'right';
   }
 </script>
 
@@ -16,18 +18,40 @@
     max,
     unit = '',
     digits = 0,
-  }: { series: Series[]; height?: number; min?: number; max?: number; unit?: string; digits?: number } = $props();
+    min2 = 0,
+    max2,
+    unit2 = '',
+    digits2 = 0,
+    stepS = 1,
+  }: {
+    series: Series[];
+    height?: number;
+    min?: number;
+    max?: number;
+    unit?: string;
+    digits?: number;
+    min2?: number;
+    max2?: number;
+    unit2?: string;
+    digits2?: number;
+    /** seconds between two points (for the time label) */
+    stepS?: number;
+  } = $props();
 
   const W = 600;
   const n = $derived(Math.max(0, ...series.map((s) => s.values.length)));
-  const hi = $derived.by(() => {
-    if (max != null) return max;
-    const all = series.flatMap((s) => s.values).filter((v): v is number => v != null);
-    const top = all.length ? Math.max(...all) : 1;
-    return Math.max(top * 1.1, min + 1);
-  });
+  const top = (ss: Series[], lo: number, fixed?: number) => {
+    if (fixed != null) return fixed;
+    const all = ss.flatMap((s) => s.values).filter((v): v is number => v != null);
+    const t = all.length ? Math.max(...all) : 1;
+    return Math.max(t * 1.1, lo + 1);
+  };
+  const hasRight = $derived(series.some((s) => s.axis === 'right'));
+  const hi = $derived(top(series.filter((s) => s.axis !== 'right'), min, max));
+  const hi2 = $derived(top(series.filter((s) => s.axis === 'right'), min2, max2));
   const x = (i: number) => (n <= 1 ? 0 : (i / (n - 1)) * W);
-  const y = (v: number) => height - 3 - ((Math.min(Math.max(v, min), hi) - min) / Math.max(hi - min, 1e-6)) * (height - 6);
+  const yOf = (v: number, lo: number, up: number) => height - 3 - ((Math.min(Math.max(v, lo), up) - lo) / Math.max(up - lo, 1e-6)) * (height - 6);
+  const y = (v: number, right = false) => (right ? yOf(v, min2, hi2) : yOf(v, min, hi));
   const paths = $derived(
     series.map((s) => {
       let d = '';
@@ -37,14 +61,18 @@
           pen = false;
           return;
         }
-        d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+        d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v, s.axis === 'right').toFixed(1)} `;
         pen = true;
       });
       return d;
     }),
   );
   const fmt = (v: number) => v.toFixed(digits);
-  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const fmt2 = (v: number) => v.toFixed(digits2);
+  const mmss = (i: number) => {
+    const s = Math.round(i * stepS);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
 
   let hover = $state<number | null>(null);
   function move(e: PointerEvent) {
@@ -69,6 +97,9 @@
   </svg>
   <span class="pointer-events-none absolute left-1 top-0 text-[10px] text-muted">{fmt(hi)}{unit}</span>
   <span class="pointer-events-none absolute bottom-0 left-1 text-[10px] text-muted">{fmt(min)}</span>
+  {#if hasRight}
+    <span class="pointer-events-none absolute right-1 top-0 text-[10px] text-muted">{fmt2(hi2)}{unit2}</span>
+  {/if}
   {#if n > 1}<span class="pointer-events-none absolute bottom-0 right-1 text-[10px] text-muted">{mmss(n - 1)}</span>{/if}
   {#if hover != null}
     <div
@@ -78,7 +109,7 @@
       <div class="text-muted">{mmss(hover)}</div>
       {#each series as s (s.label)}
         {@const v = s.values[hover]}
-        {#if v != null}<div><span style="color:{s.color}">●</span> {s.label}: <b>{fmt(v)}{unit}</b></div>{/if}
+        {#if v != null}<div><span style="color:{s.color}">●</span> {s.label}: <b>{s.axis === 'right' ? fmt2(v) + unit2 : fmt(v) + unit}</b></div>{/if}
       {/each}
     </div>
   {/if}

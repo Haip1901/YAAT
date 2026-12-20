@@ -1,6 +1,6 @@
 [package]
 name = "yaat"
-version = "1.2.1"
+version = "1.2.2"
 edition = "2021"
 description = "YAAT (Yet Another Android Toolkit) desktop app (Tauri v2 shell)"
 license = "GPL-3.0-or-later"

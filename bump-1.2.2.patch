@@ -1,0 +1,51 @@
+diff --git a/package.json b/package.json
+index 5c14b6c..f4b315a 100644
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "yaat",
+   "private": true,
+-  "version": "1.2.1",
++  "version": "1.2.2",
+   "scripts": {
+     "postinstall": "cd ui && npm install",
+     "dev": "tauri dev",
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+index 3546b1a..8fdd16f 100644
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "yaat"
+-version = "1.2.1"
++version = "1.2.2"
+ edition = "2021"
+ description = "YAAT (Yet Another Android Toolkit) desktop app (Tauri v2 shell)"
+ license = "GPL-3.0-or-later"
+diff --git a/src-tauri/tauri.conf.json b/src-tauri/tauri.conf.json
+index e690831..bff6435 100644
+--- a/src-tauri/tauri.conf.json
++++ b/src-tauri/tauri.conf.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://schema.tauri.app/config/2",
+   "productName": "YAAT",
+-  "version": "1.2.1",
++  "version": "1.2.2",
+   "identifier": "com.yaat.app",
+   "build": {
+     "beforeDevCommand": "npm --prefix ui run dev",
+diff --git a/ui/package.json b/ui/package.json
+index 30cb2f2..ab67bb4 100644
+--- a/ui/package.json
++++ b/ui/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "yaat-ui",
+   "private": true,
+-  "version": "1.2.1",
++  "version": "1.2.2",
+   "type": "module",
+   "scripts": {
+     "dev": "vite",

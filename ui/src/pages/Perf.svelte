@@ -7,7 +7,8 @@
   import Spark from '../lib/Spark.svelte';
   import Gauge from '../lib/Gauge.svelte';
   import PerfRecord from './PerfRecord.svelte';
-  import { rec } from '../lib/record.svelte';
+  import { rec, clView, clusterName, PALETTE, TOTAL } from '../lib/record.svelte';
+  import LineChart, { type Series } from '../lib/LineChart.svelte';
   import { kindOf, tempColor, LIMITS, type ThermalKind } from '../lib/thermal';
   import type { DexoptMode, Calibration, BatteryFix, FpsSample, GpuApkStatus, HelperStatus, PerfInfo, PerfSample } from '../lib/types';
 
@@ -19,6 +20,8 @@
   let sample = $state<PerfSample | null>(null);
   let top = $state<{ name: string; cpu: number }[]>([]);
   let hist = $state<{ cpu: number[]; ram: number[]; power: number[]; temp: number[]; gpu: number[] }>({ cpu: [], ram: [], power: [], temp: [], gpu: [] });
+  // per-cluster CPU load history for the CPU chart
+  let clHist = $state<number[][]>([]);
   let monitorErr = $state('');
 
   // Live FPS of the app in front (game frame rate from SurfaceFlinger). Optional: it is one more reader on the phone.
@@ -46,6 +49,12 @@
     sample = s;
     if (s.top) top = s.top;
     const ramPct = s.memTotalKb ? (100 * (s.memTotalKb - s.memAvailKb)) / s.memTotalKb : null;
+    const cls = info?.clusters ?? [];
+    clHist = cls.map((c, i) => {
+      const cores = c.cores.map((k) => s.cores[k]).filter(Boolean);
+      const v = cores.length ? cores.reduce((t, x) => t + x.load, 0) / cores.length : 0;
+      return [...(clHist[i] ?? []), v].slice(-KEEP);
+    });
     hist = {
       cpu: push(hist.cpu, s.cpu),
       ram: push(hist.ram, ramPct),
@@ -203,6 +212,7 @@
     sample = null;
     top = [];
     hist = { cpu: [], ram: [], power: [], temp: [], gpu: [] };
+    clHist = [];
     monitorErr = '';
     api.perfInfo(serial).then((i) => (info = i)).catch(() => {});
     api.gpuApkStatus(serial).then((g) => (gpuApk = g)).catch(() => (gpuApk = null));
@@ -466,7 +476,22 @@
               <span class="font-semibold">{sample.cpu == null ? '—' : sample.cpu.toFixed(0) + '%'}</span>
             </div>
           </div>
-          <Spark values={hist.cpu} max={100} height={52} />
+          {#if (info?.clusters.length ?? 0) > 1}
+            {@const cls = info?.clusters ?? []}
+            {@const lines = [
+              ...(clView.shown(TOTAL) ? [{ values: hist.cpu, color: 'var(--muted)', label: tr('Tổng') }] : []),
+              ...cls.flatMap((_, i) => (clView.shown(String(i)) ? [{ values: clHist[i] ?? [], color: PALETTE[i % PALETTE.length], label: clusterName(cls, i) }] : [])),
+            ] as Series[]}
+            <LineChart series={lines} max={100} unit="%" height={90} stepS={intervalMs / 1000} />
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              <button class="rounded-full border border-border px-2.5 py-0.5 text-[12px] {clView.shown(TOTAL) ? '' : 'opacity-40'}" onclick={() => clView.toggle(TOTAL)}><span style="color:var(--muted)">●</span> {tr('Tổng')}</button>
+              {#each cls as _, i (i)}
+                <button class="rounded-full border border-border px-2.5 py-0.5 text-[12px] {clView.shown(String(i)) ? '' : 'opacity-40'}" onclick={() => clView.toggle(String(i))}><span style="color:{PALETTE[i % PALETTE.length]}">●</span> {clusterName(cls, i)}</button>
+              {/each}
+            </div>
+          {:else}
+            <Spark values={hist.cpu} max={100} height={52} />
+          {/if}
           <div class="mt-4 flex flex-wrap gap-x-5 gap-y-3">
             {#each groups as g, gi (gi)}
               <div>

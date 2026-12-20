@@ -2,9 +2,26 @@
 // power and temperature (perf:sample), one row per second. It lives here, not in a page, so a
 // session keeps running while the user looks at another tab.
 import { api, on, errText } from './api';
-import type { FpsSample, PerfSample } from './types';
+import type { FpsSample, PerfInfo, PerfSample } from './types';
 
-export interface Row {
+/** One CPU cluster at one moment: average load, average clock of its cores, and work done per second. */
+export interface ClusterStat {
+  load: number; // %
+  mhz: number; // average clock of the cores
+  gcps: number; // giga-cycles per second = sum over cores of GHz x load
+}
+
+/** CPU, GPU and battery numbers of one second. */
+export interface Live {
+  cpu: number | null;
+  cl: ClusterStat[];
+  gpuLoad: number | null;
+  gpuMhz: number | null;
+  powerW: number | null;
+  batPct: number | null;
+}
+
+export interface Row extends Live {
   t: number; // seconds since the start
   fps: number;
   tsFps: number | null;
@@ -13,12 +30,8 @@ export interface Row {
   jank: number;
   bigJank: number;
   dropped: number;
-  cpu: number | null;
   cpuMhz: number | null;
-  gpuLoad: number | null;
-  gpuMhz: number | null;
   ramPct: number | null;
-  powerW: number | null;
   batC: number | null;
   socC: number | null;
 }
@@ -93,14 +106,55 @@ const csvCell = (v: unknown) => {
 };
 
 export function rowsToCsv(rows: Row[], pkg: string | null, apiName: string | null): string {
-  const head = ['time_s', 'fps', 'timestats_fps', 'avg_frame_ms', 'max_frame_ms', 'jank', 'big_jank', 'dropped', 'cpu_percent', 'cpu_max_mhz', 'gpu_load_percent', 'gpu_mhz', 'ram_percent', 'power_w', 'battery_c', 'soc_c', 'package', 'graphics_api'];
+  const nCl = Math.max(0, ...rows.map((r) => r.cl.length));
+  const clHead: string[] = [];
+  for (let i = 0; i < nCl; i++) clHead.push(`cluster${i}_load_percent`, `cluster${i}_mhz`, `cluster${i}_gcycles_per_s`);
+  const head = ['time_s', 'fps', 'timestats_fps', 'avg_frame_ms', 'max_frame_ms', 'jank', 'big_jank', 'dropped', 'cpu_percent', 'cpu_max_mhz', 'gpu_load_percent', 'gpu_mhz', 'ram_percent', 'power_w', 'battery_percent', 'battery_c', 'soc_c', ...clHead, 'package', 'graphics_api'];
   const lines = [head.join(',')];
   for (const r of rows) {
-    lines.push([r.t, r.fps, r.tsFps, r.avgMs, r.maxMs, r.jank, r.bigJank, r.dropped, r.cpu, r.cpuMhz, r.gpuLoad, r.gpuMhz, r.ramPct, r.powerW, r.batC, r.socC, pkg, apiName].map(csvCell).join(','));
+    const cl: (number | null)[] = [];
+    for (let i = 0; i < nCl; i++) cl.push(r.cl[i]?.load ?? null, r.cl[i]?.mhz ?? null, r.cl[i]?.gcps ?? null);
+    lines.push([r.t, r.fps, r.tsFps, r.avgMs, r.maxMs, r.jank, r.bigJank, r.dropped, r.cpu, r.cpuMhz, r.gpuLoad, r.gpuMhz, r.ramPct, r.powerW, r.batPct, r.batC, r.socC, ...cl, pkg, apiName].map(csvCell).join(','));
   }
   // BOM so Excel reads UTF-8 and the header correctly
   return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
+
+export const PALETTE = ['var(--safe)', 'var(--accent)', 'var(--expert)', 'var(--danger)', '#a855f7', '#14b8a6'];
+export const TOTAL = 'total';
+const HIDE_KEY = 'yaat.perf.hiddenClusters';
+
+/** "0–3 · 2.0 GHz" for a CPU cluster. */
+export function clusterName(clusters: PerfInfo['clusters'], i: number): string {
+  const c = clusters[i];
+  if (!c || !c.cores.length) return `#${i}`;
+  const a = Math.min(...c.cores);
+  const b = Math.max(...c.cores);
+  return `${a === b ? a : `${a}–${b}`} · ${(c.maxKhz / 1e6).toFixed(1)} GHz`;
+}
+
+/** Which cluster lines are hidden in the CPU charts (shared by the Monitor and the recording tab, remembered). */
+class ClusterView {
+  hidden = $state<string[]>(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem(HIDE_KEY) ?? '[]');
+      } catch {
+        return [];
+      }
+    })(),
+  );
+  shown = (k: string) => !this.hidden.includes(k);
+  toggle(k: string) {
+    this.hidden = this.hidden.includes(k) ? this.hidden.filter((x) => x !== k) : [...this.hidden, k];
+    try {
+      localStorage.setItem(HIDE_KEY, JSON.stringify(this.hidden));
+    } catch {
+      /* not remembered */
+    }
+  }
+}
+export const clView = new ClusterView();
 
 class Recorder {
   active = $state(false);
@@ -113,14 +167,38 @@ class Recorder {
   /** Frame times of the whole session, in order. Plain array: it grows by ~100 values a second. */
   frames: number[] = [];
 
+  /** CPU clusters of the phone (from perfInfo), used to split the CPU charts. */
+  clusters = $state.raw<PerfInfo['clusters']>([]);
+
   private perf: PerfSample | null = null;
   private offs: Array<Promise<() => void>> = [];
+
+  private stat(p: PerfSample): Live {
+    const cl: ClusterStat[] = this.clusters.map((c) => {
+      const cores = c.cores.map((i) => p.cores[i]).filter(Boolean);
+      if (!cores.length) return { load: 0, mhz: 0, gcps: 0 };
+      const load = cores.reduce((t, x) => t + x.load, 0) / cores.length;
+      const mhz = cores.reduce((t, x) => t + (x.khz ?? 0), 0) / cores.length / 1000;
+      const gcps = cores.reduce((t, x) => t + ((x.khz ?? 0) / 1e6) * (x.load / 100), 0);
+      return { load, mhz, gcps };
+    });
+    const pw = p.battery?.powerW;
+    return {
+      cpu: p.cpu ?? null,
+      cl,
+      gpuLoad: p.gpu?.load ?? null,
+      gpuMhz: p.gpu?.khz ? p.gpu.khz / 1000 : null,
+      powerW: pw == null ? null : Math.abs(pw),
+      batPct: p.battery?.level ?? null,
+    };
+  }
 
   async start(serial: string, pinned: string) {
     if (this.active) return;
     this.clear();
     this.err = '';
     this.active = true;
+    api.perfInfo(serial).then((i) => (this.clusters = i.clusters)).catch(() => {});
     this.offs = [
       on<PerfSample>('perf:sample', (s) => (this.perf = s)),
       on<FpsSample>('fps:sample', (s) => this.onFps(s)),
@@ -173,12 +251,9 @@ class Recorder {
       jank: s.jank,
       bigJank: s.bigJank,
       dropped: s.dropped,
-      cpu: p?.cpu ?? null,
+      ...(p ? this.stat(p) : { cpu: null, cl: [], gpuLoad: null, gpuMhz: null, powerW: null, batPct: null }),
       cpuMhz: maxKhz ? maxKhz / 1000 : null,
-      gpuLoad: p?.gpu?.load ?? null,
-      gpuMhz: p?.gpu?.khz ? p.gpu.khz / 1000 : null,
       ramPct,
-      powerW: p?.battery?.powerW ?? null,
       batC: p?.battery?.tempC ?? null,
       socC: p?.socC ?? null,
     };
